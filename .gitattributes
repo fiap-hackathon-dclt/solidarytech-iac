@@ -1,0 +1,2 @@
+# Com core.autocrlf=true, um .sh volta do checkout com CRLF, e fora do Git Bash o shebang falha com env: 'bash\r'.
+*.sh text eol=lf

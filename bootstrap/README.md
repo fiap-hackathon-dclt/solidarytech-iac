@@ -1,0 +1,85 @@
+# bootstrap
+
+O mínimo para o Terraform rodar pelo GitHub Actions, criado por um script bash rodado **uma vez, na máquina de quem administra a conta**. O Terraform não consegue criar o próprio backend nem a role que a esteira assume para rodá-lo; isso, e só isso, nasce aqui.
+
+O porquê de ser um script, e não uma stage Terraform ou uma esteira, está na [ADR 0024](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0024-bootstrap-em-bash.md).
+
+## O que o script cria
+
+```
+GitHub Actions (solidarytech-iac)
+   │  pede um token OIDC ao GitHub
+   ▼
+Provedor OIDC do GitHub ─────────── conferido; criado só se a conta não tiver
+   │  troca o token por credencial temporária
+   ▼
+solidarytech-iac-plan   ← pull requests, só leitura
+solidarytech-iac-apply  ← push na main e environment production, admin
+   │
+   ▼
+s3://solidarytech-iac-tfstate-<conta>  ← state, com KMS e lock nativo
+```
+
+| Recurso | Detalhe |
+|---|---|
+| Chave KMS `alias/solidarytech-iac-tfstate` | Criptografa o state e o token do GitHub. Rotação anual ligada |
+| Bucket `solidarytech-iac-tfstate-<conta>` | Versionado, KMS com bucket key, acesso público bloqueado, só TLS, versões antigas expiram em 90 dias |
+| Role `solidarytech-iac-plan` | `ReadOnlyAccess`, mais leitura do state, gravação **só do `.tflock`** e leitura do token. Assumível apenas em `pull_request` |
+| Role `solidarytech-iac-apply` | `AdministratorAccess`. Assumível apenas em push na `main` e no environment `production` |
+| Parâmetro SSM `/solidarytech/github/terraform-token` | O token que o provider `github` do Terraform usa. Gravado só quando informado |
+| 5 variables no `solidarytech-iac` | `AWS_REGION`, `TF_STATE_BUCKET`, `TF_STATE_KMS_KEY_ARN`, `AWS_IAC_PLAN_ROLE_ARN`, `AWS_IAC_APPLY_ROLE_ARN` |
+
+Todos os recursos levam as tags `Project=SolidaryTech`, `Environment=Production`, `CostCenter=NGO-Core` e `ManagedBy=bootstrap-script`. O provedor OIDC é a exceção quando já existe: ele é compartilhado com outros projetos da conta, e o script não o altera.
+
+**Fica fora do script, de propósito:** os repositórios ECR, a role de CI dos microsserviços e o bucket de relatórios. Eles vivem no Terraform.
+
+## Como rodar
+
+Pré-requisitos: AWS CLI v2 com credencial de administrador da conta, e `gh` com login numa conta que administre o `solidarytech-iac`.
+
+```bash
+cd bootstrap
+AWS_PROFILE=<perfil> ./bootstrap.sh
+```
+
+Ao terminar, o script imprime o que existe e os **próximos passos**, com os valores já preenchidos. Na primeira execução, o passo pendente é o token do GitHub:
+
+```bash
+GITHUB_TERRAFORM_TOKEN=<token> AWS_PROFILE=<perfil> ./bootstrap.sh
+```
+
+O token é um *fine-grained personal access token* da organização `fiap-hackathon-dclt`, nos repositórios `solidarytech-microservices`, `solidarytech-iac` e `solidarytech-gitops`, com **só** a permissão *Variables: Read and write*. Ele expira, e quando vencer o `plan` quebra: anote a data.
+
+A região padrão é `us-east-1`; outra região vai em `AWS_REGION`.
+
+## Rodar de novo
+
+O script é idempotente. Só a criação é condicional; as configurações são reaplicadas a cada execução. Rodar de novo corrige o que alguém tiver mudado na mão, e é assim que o token entra.
+
+## Windows
+
+No Git Bash, um argumento que começa com `/` é convertido em caminho do Windows antes de chegar ao `aws.exe`: o parâmetro `/solidarytech/github/terraform-token` seria gravado como `C:/Program Files/Git/solidarytech/...`, sem erro nenhum. O script exporta `MSYS_NO_PATHCONV=1` logo no início para impedir isso; no Linux e no Mac a variável não faz nada.
+
+## Custo
+
+Cerca de **US$ 1 por mês**, da chave KMS. O state no S3 custa centavos, e o parâmetro SSM do nível padrão é gratuito.
+
+## Para remover
+
+O bootstrap é de vida longa e não tem script de remoção. Se for preciso, na ordem:
+
+```bash
+aws iam detach-role-policy --role-name solidarytech-iac-apply --policy-arn arn:aws:iam::aws:policy/AdministratorAccess
+aws iam delete-role --role-name solidarytech-iac-apply
+aws iam delete-role-policy --role-name solidarytech-iac-plan --policy-name state-e-token
+aws iam detach-role-policy --role-name solidarytech-iac-plan --policy-arn arn:aws:iam::aws:policy/ReadOnlyAccess
+aws iam delete-role --role-name solidarytech-iac-plan
+aws ssm delete-parameter --name /solidarytech/github/terraform-token
+# esvaziar o bucket, incluindo todas as versões, antes de apagá-lo
+aws s3api delete-bucket --bucket solidarytech-iac-tfstate-<conta>
+KEY_ID=$(aws kms describe-key --key-id alias/solidarytech-iac-tfstate --query KeyMetadata.KeyId --output text)
+aws kms delete-alias --alias-name alias/solidarytech-iac-tfstate
+aws kms schedule-key-deletion --key-id "$KEY_ID" --pending-window-in-days 30
+```
+
+O provedor OIDC não entra na lista: outros projetos da conta dependem dele.

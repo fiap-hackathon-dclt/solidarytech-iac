@@ -1,6 +1,6 @@
 # solidarytech-iac
 
-Infraestrutura da **SolidaryTech** em Terraform. Tudo o que existe na AWS nasce daqui: nenhum recurso é criado pelo console.
+Infraestrutura da **SolidaryTech** em Terraform. Tudo o que existe na AWS nasce daqui: nenhum recurso é criado pelo console. O que precisa existir antes do próprio Terraform, o backend e a role que a esteira assume, nasce do [script de bootstrap](bootstrap/).
 
 Os módulos vêm do [`terraform-aws-modules`](https://github.com/fiap-hackathon-dclt/terraform-aws-modules), por tag. Este repositório decide **o quê** e **onde**; os módulos decidem **como**.
 
@@ -8,7 +8,8 @@ Os módulos vêm do [`terraform-aws-modules`](https://github.com/fiap-hackathon-
 
 | Bloco | Recursos |
 |---|---|
-| **Fundação** | Estado remoto em S3, repositórios ECR, role de CI por OIDC |
+| **Bootstrap** (script) | Estado remoto em S3 com KMS, roles da esteira de IaC por OIDC, variables do GitHub para a esteira |
+| **Fundação** | Repositórios ECR, role de CI dos microsserviços, variables do GitHub pelo provider `github`. Vida longa: não é destruída com o resto do ambiente |
 | **Rede** | VPC, subnets, NAT e security groups |
 | **Cluster** | Amazon EKS e os pré-requisitos dos seus controladores |
 | **Dados** | PostgreSQL gerenciado para o `ngo-service` e o `donation-service`, tabela DynamoDB do `volunteer-service` |
@@ -34,9 +35,9 @@ A intenção é declará-las uma vez, no provider, para que cheguem a tudo o que
 ## Regras
 
 - **Nada no console.** Inclui o que costuma escapar: budgets, ativação de tags de custo no Billing, monitores do APM.
-- **Nenhuma chave estática.** A esteira assume uma role na AWS por OIDC; segredos de terceiros chegam por variável de esteira ou pelo Secrets Manager.
+- **Nenhuma chave estática.** A esteira assume uma role na AWS por OIDC. O GitHub guarda só *variables*, como ARNs e nomes de bucket, que não são segredo; os segredos ficam no SSM Parameter Store e a esteira os busca na hora, depois de assumir a role ([ADR 0025](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0025-variables-pelo-terraform-segredos-na-aws.md)).
 - **O ambiente é destruído quando não está em uso.** O crédito é limitado, então subir e derrubar tudo por esteira precisa ser rotina, não exceção.
 
 ## Estado
 
-Repositório recém-criado, ainda sem código Terraform.
+Bootstrap aplicado em 30/11/2026. Ainda sem código Terraform: a próxima etapa é a stage de fundação.

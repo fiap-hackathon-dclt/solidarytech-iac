@@ -1,0 +1,6 @@
+# Exceção só entra com o achado na mão e a justificativa escrita ao lado.
+framework:
+  - terraform
+
+quiet: true
+compact: true

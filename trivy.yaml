@@ -1,0 +1,8 @@
+# Achado em módulo baixado se corrige no terraform-aws-modules, não aqui.
+misconfiguration:
+  terraform:
+    exclude-downloaded-modules: true
+
+severity:
+  - HIGH
+  - CRITICAL

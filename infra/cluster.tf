@@ -14,6 +14,9 @@ module "eks" {
   enable_irsa    = true
   create_kms_key = true
 
+  # Nada pede volume persistente ainda; volta se o DefectDojo precisar de disco para o banco.
+  enable_ebs_csi_driver = false
+
   bootstrap_cluster_creator_admin_permissions = true
 
   node_groups = {

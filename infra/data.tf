@@ -7,7 +7,7 @@ locals {
 }
 
 module "rds" {
-  source   = "github.com/fiap-hackathon-dclt/terraform-aws-modules//rds?ref=feat/s3"
+  source   = "github.com/fiap-hackathon-dclt/terraform-aws-modules//rds?ref=v1.1.0"
   for_each = local.databases
 
   name                = "rds-${var.project}-${each.key}"
@@ -38,7 +38,7 @@ module "rds" {
 }
 
 module "dynamodb_volunteers" {
-  source = "github.com/fiap-hackathon-dclt/terraform-aws-modules//dynamodb?ref=v1.0.0"
+  source = "github.com/fiap-hackathon-dclt/terraform-aws-modules//dynamodb?ref=v1.1.0"
 
   name     = "SolidaryTechVolunteers"
   hash_key = "volunteer_id"
@@ -52,7 +52,7 @@ module "dynamodb_volunteers" {
 }
 
 module "dynamodb_analytics" {
-  source = "github.com/fiap-hackathon-dclt/terraform-aws-modules//dynamodb?ref=v1.0.0"
+  source = "github.com/fiap-hackathon-dclt/terraform-aws-modules//dynamodb?ref=v1.1.0"
 
   name      = "SolidaryTechAnalytics"
   hash_key  = "PK"
@@ -71,7 +71,7 @@ module "dynamodb_analytics" {
 }
 
 module "sqs_donations" {
-  source = "github.com/fiap-hackathon-dclt/terraform-aws-modules//sqs?ref=v1.0.0"
+  source = "github.com/fiap-hackathon-dclt/terraform-aws-modules//sqs?ref=v1.1.0"
 
   name = "${var.project}-donations"
 

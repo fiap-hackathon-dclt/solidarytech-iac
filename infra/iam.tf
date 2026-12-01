@@ -40,7 +40,7 @@ locals {
 }
 
 module "irsa_service" {
-  source   = "github.com/fiap-hackathon-dclt/terraform-aws-modules//iam-irsa?ref=v1.0.0"
+  source   = "github.com/fiap-hackathon-dclt/terraform-aws-modules//iam-irsa?ref=v1.1.0"
   for_each = local.service_policies
 
   name              = "role-eks-${var.project}-${each.key}"
@@ -68,7 +68,7 @@ data "aws_iam_policy_document" "keda" {
 }
 
 module "irsa_keda" {
-  source = "github.com/fiap-hackathon-dclt/terraform-aws-modules//iam-irsa?ref=v1.0.0"
+  source = "github.com/fiap-hackathon-dclt/terraform-aws-modules//iam-irsa?ref=v1.1.0"
 
   name              = "role-eks-${var.project}-keda"
   oidc_provider_arn = module.eks.oidc_provider_arn
@@ -102,7 +102,7 @@ data "aws_iam_policy_document" "external_secrets" {
 }
 
 module "irsa_external_secrets" {
-  source = "github.com/fiap-hackathon-dclt/terraform-aws-modules//iam-irsa?ref=v1.0.0"
+  source = "github.com/fiap-hackathon-dclt/terraform-aws-modules//iam-irsa?ref=v1.1.0"
 
   name              = "role-eks-${var.project}-external-secrets"
   oidc_provider_arn = module.eks.oidc_provider_arn

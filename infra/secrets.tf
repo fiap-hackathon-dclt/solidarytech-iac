@@ -19,7 +19,7 @@ resource "random_password" "rds" {
 }
 
 module "rds_secret" {
-  source   = "github.com/fiap-hackathon-dclt/terraform-aws-modules//secrets-manager?ref=v1.0.0"
+  source   = "github.com/fiap-hackathon-dclt/terraform-aws-modules//secrets-manager?ref=v1.1.0"
   for_each = local.databases
 
   name        = "${var.project}/rds/${each.key}"

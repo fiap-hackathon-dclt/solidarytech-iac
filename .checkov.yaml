@@ -28,15 +28,13 @@ skip-check:
   # ECR com AES256: trocar para KMS recriaria os repositórios e apagaria as imagens, de código já público.
   - CKV_AWS_136
 
-  # ── Falso positivo ou temporário ────────────────────────────────────────────
+  # ── Falso positivo ──────────────────────────────────────────────────────────
   # O Checkov 3.3.9 não conhece o EKS 1.37, versão padrão da AWS, com suporte até 11/2027.
   - CKV_AWS_339
   # Chaves com a policy padrão da AWS, que entrega o controle ao IAM; a maioria nem é criada aqui.
   - CKV2_AWS_64
   # O Checkov não liga o security group ao RDS dentro do módulo.
   - CKV2_AWS_5
-  # TEMPORÁRIO: módulos na branch feat/s3 até a tag v1.1.0. Sai junto com a troca para a tag.
-  - CKV_TF_2
 
   # ── Custo (FinOps), revisto na frente de FinOps ou de observabilidade ───────
   # RDS: Performance Insights, Enhanced Monitoring, logs no CloudWatch, log de queries.

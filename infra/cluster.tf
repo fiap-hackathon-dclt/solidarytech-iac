@@ -1,5 +1,5 @@
 module "eks" {
-  source = "github.com/fiap-hackathon-dclt/terraform-aws-modules//eks?ref=v1.0.0"
+  source = "github.com/fiap-hackathon-dclt/terraform-aws-modules//eks?ref=v1.1.0"
 
   cluster_name    = local.cluster_name
   cluster_version = var.cluster_version
@@ -58,7 +58,7 @@ module "eks" {
 
 # A parte AWS do Karpenter. O controller é instalado na stage addons, na linha 1.15.x.
 module "karpenter" {
-  source = "github.com/fiap-hackathon-dclt/terraform-aws-modules//eks-karpenter?ref=v1.0.0"
+  source = "github.com/fiap-hackathon-dclt/terraform-aws-modules//eks-karpenter?ref=v1.1.0"
 
   cluster_name      = module.eks.cluster_name
   oidc_provider_arn = module.eks.oidc_provider_arn

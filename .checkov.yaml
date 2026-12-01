@@ -5,6 +5,9 @@ framework:
 quiet: true
 compact: true
 
+# Avalia o código dos módulos chamados, não só o deste repositório (desafio 0015).
+download-external-modules: true
+
 skip-check:
   # Módulo por tag, não por hash: a biblioteca é da org e as tags v* não se movem (ruleset). ADR 0027.
   - CKV_TF_1

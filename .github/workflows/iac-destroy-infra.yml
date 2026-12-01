@@ -1,0 +1,47 @@
+name: IaC — Destroy (infra)
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: 'Digite exatamente "DESTROY" para derrubar a infra'
+        type: string
+        required: true
+
+permissions:
+  id-token: write
+  contents: read
+
+# Mesmo grupo do apply: apply e destroy da infra nunca rodam juntos.
+concurrency:
+  group: iac-infra
+  cancel-in-progress: false
+
+jobs:
+  guard:
+    name: Confirmar
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          CONFIRM: ${{ inputs.confirm }}
+        run: |
+          if [ "$CONFIRM" != "DESTROY" ]; then
+            echo "Abortado: o texto precisa ser exatamente DESTROY."
+            exit 1
+          fi
+
+  # O environment é o gate humano: não há PR nem plano para ler antes de um destroy.
+  # O eks-cleanup remove antes o que os controllers criaram fora do state.
+  infra:
+    needs: guard
+    uses: fiap-hackathon-dclt/reusable-workflows/.github/workflows/terraform-destroy.yml@v2.1.0
+    with:
+      stage: infra
+      state-bucket-prefix: solidarytech-iac-tfstate
+      state-kms-key-arn: ${{ vars.TF_STATE_KMS_KEY_ARN }}
+      aws-region: ${{ vars.AWS_REGION }}
+      environment: production
+      eks-cleanup: true
+      eks-cluster-ssm-parameter: /solidarytech/iac/cluster-name
+    secrets:
+      aws-oidc-role-arn: ${{ vars.AWS_IAC_APPLY_ROLE_ARN }}

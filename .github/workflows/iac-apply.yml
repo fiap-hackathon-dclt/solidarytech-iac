@@ -20,7 +20,7 @@ concurrency:
 jobs:
   # Sem destroy: a foundation sobrevive ao ciclo de sobe e derruba do ambiente.
   foundation:
-    uses: fiap-hackathon-dclt/reusable-workflows/.github/workflows/terraform-apply.yml@feat/terraform-v2
+    uses: fiap-hackathon-dclt/reusable-workflows/.github/workflows/terraform-apply.yml@v2.0.0
     with:
       stage: foundation
       state-bucket-prefix: solidarytech-iac-tfstate

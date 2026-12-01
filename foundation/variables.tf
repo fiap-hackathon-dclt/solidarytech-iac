@@ -22,6 +22,17 @@ variable "microservices_repo" {
   default     = "solidarytech-microservices"
 }
 
+variable "microservices_oidc_sub_prefix" {
+  description = "Prefixo da sub OIDC do repositório dos microsserviços, com os IDs. Obter com: gh api repos/<org>/<repo>/actions/oidc/customization/sub --jq .sub_claim_prefix"
+  type        = string
+  default     = "repo:fiap-hackathon-dclt@360785148/solidarytech-microservices@1470513803"
+
+  validation {
+    condition     = can(regex("^repo:${var.github_org}@[0-9]+/${var.microservices_repo}@[0-9]+$", var.microservices_oidc_sub_prefix))
+    error_message = "O prefixo precisa ser o do repositório dos microsserviços, no formato repo:<org>@<id>/<repo>@<id>."
+  }
+}
+
 variable "services" {
   description = "Serviços com repositório ECR, um por pasta do repositório dos microsserviços."
   type        = list(string)

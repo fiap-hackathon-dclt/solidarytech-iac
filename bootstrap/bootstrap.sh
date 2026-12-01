@@ -38,6 +38,9 @@ ACCOUNT=$(aws sts get-caller-identity --query Account --output text 2>/dev/null)
   || die "sem credencial AWS válida: confira o AWS_PROFILE"
 gh auth status >/dev/null 2>&1 || die "gh sem login: rode gh auth login"
 gh repo view "${GITHUB_ORG}/${IAC_REPO}" >/dev/null 2>&1 || die "sem acesso a ${GITHUB_ORG}/${IAC_REPO}"
+# Repositório novo recebe a sub do token com os IDs da org e do repositório.
+SUB_PREFIX=$(gh api "repos/${GITHUB_ORG}/${IAC_REPO}/actions/oidc/customization/sub" --jq '.sub_claim_prefix // empty' | tr -d '\r')
+[ -n "$SUB_PREFIX" ] || die "não foi possível ler o prefixo da sub OIDC de ${GITHUB_ORG}/${IAC_REPO}"
 BUCKET="${PROJECT}-iac-tfstate-${ACCOUNT}"
 MASKED="****${ACCOUNT: -4}"
 ok "conta ${MASKED}, região ${REGION}"
@@ -97,7 +100,7 @@ ok "$OIDC_STATUS"
 step "Roles da esteira de IaC"
 trust_policy() {
   local subs="" s
-  for s in "$@"; do subs+="\"repo:${GITHUB_ORG}/${IAC_REPO}:${s}\","; done
+  for s in "$@"; do subs+="\"${SUB_PREFIX}:${s}\","; done
   printf '{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Principal":{"Federated":"%s"},"Action":"sts:AssumeRoleWithWebIdentity","Condition":{"StringEquals":{"%s:aud":"sts.amazonaws.com","%s:sub":[%s]}}}]}' \
     "$OIDC_ARN" "$OIDC_HOST" "$OIDC_HOST" "${subs%,}"
 }
@@ -171,6 +174,7 @@ cat <<EOF
             ${OIDC_STATUS}
    roles    ${PLAN_ROLE}   <- pull requests do ${IAC_REPO}, só leitura
             ${APPLY_ROLE}  <- push na main e environment production
+            sub     ${SUB_PREFIX}:<contexto>
    github   5 variables em ${GITHUB_ORG}/${IAC_REPO}
 
  PRÓXIMOS PASSOS

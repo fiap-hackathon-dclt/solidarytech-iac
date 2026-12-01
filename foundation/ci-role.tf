@@ -28,11 +28,11 @@ data "aws_iam_policy_document" "ci_assume" {
       values   = ["sts.amazonaws.com"]
     }
 
-    # Só o push na main publica imagem e envia relatório.
+    # Só o push na main publica imagem e envia relatório. A sub traz os IDs (desafio 0012).
     condition {
       test     = "StringEquals"
       variable = "token.actions.githubusercontent.com:sub"
-      values   = ["repo:${var.github_org}/${var.microservices_repo}:ref:refs/heads/main"]
+      values   = ["${var.microservices_oidc_sub_prefix}:ref:refs/heads/main"]
     }
   }
 }

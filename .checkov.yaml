@@ -1,0 +1,10 @@
+# Exceção só entra com o achado na mão e a justificativa escrita ao lado.
+framework:
+  - terraform
+
+quiet: true
+compact: true
+
+skip-check:
+  # Módulo por tag, não por hash: a biblioteca é da org e as tags v* não se movem (ruleset). ADR 0027.
+  - CKV_TF_1

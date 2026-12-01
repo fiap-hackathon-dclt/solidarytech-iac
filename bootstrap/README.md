@@ -29,6 +29,12 @@ s3://solidarytech-iac-tfstate-<conta>  ← state, com KMS e lock nativo
 | Parâmetro SSM `/solidarytech/github/terraform-token` | O token que o provider `github` do Terraform usa. Gravado só quando informado |
 | 5 variables no `solidarytech-iac` | `AWS_REGION`, `TF_STATE_BUCKET`, `TF_STATE_KMS_KEY_ARN`, `AWS_IAC_PLAN_ROLE_ARN`, `AWS_IAC_APPLY_ROLE_ARN` |
 
+A condição `sub` das duas roles é exata e leva os IDs da org e do repositório: `repo:fiap-hackathon-dclt@<id>/solidarytech-iac@<id>:pull_request`. É o formato que o GitHub usa para repositórios criados depois de 15/07/2026. O script lê o prefixo pela API, sem número escrito no código, e para com erro se não conseguir ([desafio 0012](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/desafios/0012-sub-do-oidc-com-ids.md)):
+
+```bash
+gh api repos/fiap-hackathon-dclt/solidarytech-iac/actions/oidc/customization/sub --jq .sub_claim_prefix
+```
+
 Todos os recursos levam as tags `Project=SolidaryTech`, `Environment=Production`, `CostCenter=NGO-Core` e `ManagedBy=bootstrap-script`. O provedor OIDC é a exceção quando já existe: ele é compartilhado com outros projetos da conta, e o script não o altera.
 
 **Fica fora do script, de propósito:** os repositórios ECR, a role de CI dos microsserviços e o bucket de relatórios. Eles vivem no Terraform.

@@ -1,0 +1,21 @@
+.terraform/
+.terraform.lock.hcl
+
+# Plano e state guardam valores sensíveis em texto claro, inclusive o token do GitHub.
+tfplan
+*.tfplan
+plan.txt
+plan.json
+*.tfstate
+*.tfstate.*
+
+*.tfvars
+!*.tfvars.example
+
+crash.log
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+.terraformrc
+terraform.rc

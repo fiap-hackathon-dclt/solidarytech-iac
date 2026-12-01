@@ -1,0 +1,6 @@
+# Exceção só com o achado na mão e o motivo escrito ao lado. Raciocínio completo na ADR da stage infra.
+
+# R4: endpoint público do EKS. A esteira e o kubectl precisam alcançar o cluster, sem VPN; o acesso exige IAM.
+AWS-0040
+# R4: aberto a 0.0.0.0/0 porque os runners do GitHub não têm IP fixo para restringir.
+AWS-0041

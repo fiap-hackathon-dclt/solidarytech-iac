@@ -7,7 +7,7 @@ locals {
 }
 
 module "rds" {
-  source   = "github.com/fiap-hackathon-dclt/terraform-aws-modules//rds?ref=v1.0.0"
+  source   = "github.com/fiap-hackathon-dclt/terraform-aws-modules//rds?ref=feat/s3"
   for_each = local.databases
 
   name                = "rds-${var.project}-${each.key}"

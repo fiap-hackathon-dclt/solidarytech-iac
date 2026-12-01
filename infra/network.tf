@@ -1,5 +1,5 @@
 module "vpc" {
-  source = "github.com/fiap-hackathon-dclt/terraform-aws-modules//vpc?ref=v1.0.0"
+  source = "github.com/fiap-hackathon-dclt/terraform-aws-modules//vpc?ref=feat/s3"
 
   name       = var.project
   cidr_block = var.vpc_cidr

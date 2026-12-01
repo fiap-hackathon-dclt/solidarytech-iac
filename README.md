@@ -49,7 +49,7 @@ merge ──────────▶ iac-apply.yml ──▶ terraform-apply 
 
 Os workflows vivem no [`reusable-workflows`](https://github.com/fiap-hackathon-dclt/reusable-workflows); aqui ficam só gatilho, concorrência e parâmetros. **Não há gate de aprovação no apply**: o gate é o PR. Quem aprova o merge já leu o plano.
 
-O Trivy ignora os módulos baixados ([`trivy.yaml`](trivy.yaml)): achado no código do `terraform-aws-modules` se corrige lá. O [`.checkov.yaml`](.checkov.yaml) só ganha exceção com o achado na mão e a justificativa escrita ao lado.
+O Trivy ignora os módulos baixados ([`trivy.yaml`](trivy.yaml)): achado no código do `terraform-aws-modules` se corrige lá. O [`.checkov.yaml`](.checkov.yaml) só ganha exceção com o achado na mão e a justificativa escrita ao lado. A única até aqui é a `CKV_TF_1`, que pede módulo por hash de commit: os módulos vêm por tag, e as tags do `terraform-aws-modules` são protegidas por ruleset contra mudança.
 
 ### Ruleset da `main`
 

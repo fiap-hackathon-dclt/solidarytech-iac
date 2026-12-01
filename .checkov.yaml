@@ -4,3 +4,7 @@ framework:
 
 quiet: true
 compact: true
+
+skip-check:
+  # Módulo por tag, não por hash: a biblioteca é da org e as tags v* não se movem (ruleset). ADR 0027.
+  - CKV_TF_1

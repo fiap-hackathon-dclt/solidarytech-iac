@@ -19,6 +19,11 @@ module "rds" {
   allocated_storage = var.rds_allocated_storage
   storage_type      = "gp3"
 
+  # Versão só por PR: com a automática ligada, uma minor da AWS faria o plan tentar voltar à fixada.
+  auto_minor_version_upgrade = false
+  # A troca de versão vale no apply, sem esperar a janela de manutenção.
+  apply_immediately = true
+
   db_name  = each.value.db_name
   username = each.value.username
 

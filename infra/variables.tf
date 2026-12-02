@@ -74,9 +74,9 @@ variable "node_max_size" {
 # ── Dados ─────────────────────────────────────────────────────────────────────
 
 variable "rds_engine_version" {
-  description = "Versão major do PostgreSQL. A minor é atualizada pelo RDS."
+  description = "Versão exata do PostgreSQL, a mesma do docker-compose local. Só com a major, o RDS usa a minor padrão, e não a mais nova (desafio 0016)."
   type        = string
-  default     = "18"
+  default     = "18.7"
 }
 
 variable "rds_instance_class" {

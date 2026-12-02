@@ -1,0 +1,4 @@
+storeName: aws-secrets-manager
+region: us-east-1
+serviceAccountName: external-secrets
+namespace: external-secrets

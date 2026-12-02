@@ -7,6 +7,7 @@ on:
     branches: [main]
     paths:
       - "infra/**"
+      - "addons/**"
       - ".github/workflows/iac-apply.yml"
   # O botão de subir o ambiente depois de um destroy.
   workflow_dispatch:
@@ -40,5 +41,32 @@ jobs:
         Os identificadores desta stage estão no SSM, em `/solidarytech/iac/`.
 
         O destroy agendado derruba o ambiente todo dia à 01:00 (Brasília).
+    secrets:
+      aws-oidc-role-arn: ${{ vars.AWS_IAC_APPLY_ROLE_ARN }}
+
+  # needs: a addons lê do SSM e do cluster o que a infra cria.
+  addons:
+    needs: infra
+    uses: fiap-hackathon-dclt/reusable-workflows/.github/workflows/terraform-apply.yml@v2.1.0
+    with:
+      stage: addons
+      state-bucket-prefix: solidarytech-iac-tfstate
+      state-kms-key-arn: ${{ vars.TF_STATE_KMS_KEY_ARN }}
+      aws-region: ${{ vars.AWS_REGION }}
+      summary-extra: |
+        #### Acessar o Argo CD
+
+        O `argocd-server` não é exposto: o acesso é por túnel.
+
+        ```bash
+        aws eks update-kubeconfig --name eks-solidarytech --region ${{ vars.AWS_REGION }}
+        kubectl port-forward svc/argocd-server -n argocd 8080:443
+        ```
+
+        Abra <https://localhost:8080> e aceite o certificado autoassinado. Usuário `admin`; a senha está no SSM:
+
+        ```bash
+        aws ssm get-parameter --name /solidarytech/argocd/admin-password --with-decryption --query Parameter.Value --output text
+        ```
     secrets:
       aws-oidc-role-arn: ${{ vars.AWS_IAC_APPLY_ROLE_ARN }}

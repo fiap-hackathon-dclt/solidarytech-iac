@@ -44,16 +44,29 @@ module "eks" {
     }
   }
 
-  access_entries = {
-    for arn in var.admin_iam_arns : replace(arn, "/[^a-zA-Z0-9]/", "-") => {
-      principal_arn = arn
-      policy_associations = {
-        admin = {
-          policy_arn = "arn:aws:eks::aws:cluster-access-policy/AmazonEKSClusterAdminPolicy"
+  access_entries = merge(
+    {
+      for arn in var.admin_iam_arns : replace(arn, "/[^a-zA-Z0-9]/", "-") => {
+        principal_arn = arn
+        policy_associations = {
+          admin = {
+            policy_arn = "arn:aws:eks::aws:cluster-access-policy/AmazonEKSClusterAdminPolicy"
+          }
         }
       }
-    }
-  }
+    },
+    {
+      # O plan da addons lê o estado dos releases do Helm, que fica em Secrets: leitura só, com Secrets.
+      iac-plan = {
+        principal_arn = "arn:aws:iam::${local.account_id}:role/${var.iac_plan_role_name}"
+        policy_associations = {
+          view = {
+            policy_arn = "arn:aws:eks::aws:cluster-access-policy/AmazonEKSAdminViewPolicy"
+          }
+        }
+      }
+    },
+  )
 }
 
 # A parte AWS do Karpenter. O controller é instalado na stage addons, na linha 1.15.x.

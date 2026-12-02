@@ -39,11 +39,50 @@ jobs:
             exit 1
           fi
 
-  # O eks-cleanup remove antes o que os controllers criaram fora do state.
+  # A addons lê o cluster na configuração dos providers: sem cluster, o destroy dela falharia.
+  # Com o ambiente já derrubado, como no agendado de toda noite, ela é pulada.
+  cluster:
+    name: Cluster existe?
+    needs: guard
+    runs-on: ubuntu-latest
+    outputs:
+      existe: ${{ steps.check.outputs.existe }}
+    steps:
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ vars.AWS_IAC_APPLY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+      - id: check
+        run: |
+          if aws eks describe-cluster --name eks-solidarytech >/dev/null 2>&1; then
+            echo "existe=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "existe=false" >> "$GITHUB_OUTPUT"
+            echo "Cluster não existe: a addons é pulada."
+          fi
+
+  # O eks-cleanup fica no primeiro da cadeia: remove o que os controllers criaram fora do state.
   # Aprovação do environment só no disparo manual: de madrugada não há quem aprove.
   # A ordem da expressão importa: '' é falso, e "agendado && '' || 'production'" daria 'production'.
+  addons:
+    needs: cluster
+    if: needs.cluster.outputs.existe == 'true'
+    uses: fiap-hackathon-dclt/reusable-workflows/.github/workflows/terraform-destroy.yml@v2.1.0
+    with:
+      stage: addons
+      state-bucket-prefix: solidarytech-iac-tfstate
+      state-kms-key-arn: ${{ vars.TF_STATE_KMS_KEY_ARN }}
+      aws-region: ${{ vars.AWS_REGION }}
+      environment: ${{ github.event_name == 'workflow_dispatch' && 'production' || '' }}
+      eks-cleanup: true
+      eks-cluster-ssm-parameter: /solidarytech/iac/cluster-name
+    secrets:
+      aws-oidc-role-arn: ${{ vars.AWS_IAC_APPLY_ROLE_ARN }}
+
+  # Roda se a addons caiu ou foi pulada por não haver cluster; nunca se ela falhou, porque a VPC ficaria presa.
   infra:
-    needs: guard
+    needs: [guard, cluster, addons]
+    if: ${{ !cancelled() && needs.cluster.result == 'success' && contains(fromJSON('["success", "skipped"]'), needs.addons.result) }}
     uses: fiap-hackathon-dclt/reusable-workflows/.github/workflows/terraform-destroy.yml@v2.1.0
     with:
       stage: infra
@@ -51,7 +90,5 @@ jobs:
       state-kms-key-arn: ${{ vars.TF_STATE_KMS_KEY_ARN }}
       aws-region: ${{ vars.AWS_REGION }}
       environment: ${{ github.event_name == 'workflow_dispatch' && 'production' || '' }}
-      eks-cleanup: true
-      eks-cluster-ssm-parameter: /solidarytech/iac/cluster-name
     secrets:
       aws-oidc-role-arn: ${{ vars.AWS_IAC_APPLY_ROLE_ARN }}

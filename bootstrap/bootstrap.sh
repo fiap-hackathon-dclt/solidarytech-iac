@@ -15,6 +15,7 @@ KMS_ALIAS="alias/${PROJECT}-iac-tfstate"
 PLAN_ROLE="${PROJECT}-iac-plan"
 APPLY_ROLE="${PROJECT}-iac-apply"
 TOKEN_PARAM="/${PROJECT}/github/terraform-token"
+ARGOCD_PARAM="/${PROJECT}/argocd/admin-password"
 TAGS=(Project=SolidaryTech Environment=Production CostCenter=NGO-Core ManagedBy=bootstrap-script)
 
 step() { printf '\n==> %s\n' "$*"; }
@@ -151,6 +152,20 @@ else
 fi
 ok "$TOKEN_STATUS"
 
+# ---------------------------------------------------------------- 6b. senha do Argo CD
+step "Senha do admin do Argo CD, lida pela stage addons"
+if [ -n "${ARGOCD_ADMIN_PASSWORD:-}" ]; then
+  aws ssm put-parameter --name "$ARGOCD_PARAM" --type SecureString --key-id "$KMS_ARN" \
+    --value "$ARGOCD_ADMIN_PASSWORD" --overwrite >/dev/null
+  aws ssm add-tags-to-resource --resource-type Parameter --resource-id "$ARGOCD_PARAM" --tags "${IAM_TAGS[@]}"
+  ARGOCD_STATUS="gravada"
+elif aws ssm get-parameter --name "$ARGOCD_PARAM" >/dev/null 2>&1; then
+  ARGOCD_STATUS="já existia"
+else
+  ARGOCD_STATUS="pendente"
+fi
+ok "$ARGOCD_STATUS"
+
 # ---------------------------------------------------------------- 7. variables no GitHub
 step "Variables do ${GITHUB_ORG}/${IAC_REPO}"
 set_var() {
@@ -194,6 +209,15 @@ if [ "$TOKEN_STATUS" = "pendente" ]; then
 EOF
 else
   printf ' 1. [OK] Token do GitHub no SSM: %s\n' "$TOKEN_PARAM"
+fi
+
+if [ "$ARGOCD_STATUS" = "pendente" ]; then
+  cat <<EOF
+ 1b. [PENDENTE] Senha do admin do Argo CD (a stage addons falha sem ela)
+     ARGOCD_ADMIN_PASSWORD=<senha> ./bootstrap.sh
+EOF
+else
+  printf ' 1b. [OK] Senha do Argo CD no SSM: %s\n' "$ARGOCD_PARAM"
 fi
 
 cat <<EOF

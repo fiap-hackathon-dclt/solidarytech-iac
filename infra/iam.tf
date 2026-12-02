@@ -120,8 +120,25 @@ module "irsa_external_secrets" {
 # ── Esteira ───────────────────────────────────────────────────────────────────
 
 # O plan relê o valor dos segredos que esta stage criou. A senha já está no state, que essa role lê.
+# E o plan da addons baixa o chart do Karpenter do ECR público, que exige um token de serviço.
+data "aws_iam_policy_document" "plan_reads" {
+  source_policy_documents = [data.aws_iam_policy_document.external_secrets.json]
+
+  statement {
+    sid       = "TokenDoEcrPublico"
+    actions   = ["sts:GetServiceBearerToken"]
+    resources = ["*"]
+
+    condition {
+      test     = "StringEquals"
+      variable = "sts:AWSServiceName"
+      values   = ["ecr-public.amazonaws.com"]
+    }
+  }
+}
+
 resource "aws_iam_role_policy" "plan_reads_secrets" {
   name   = "le-segredos-da-infra"
   role   = var.iac_plan_role_name
-  policy = data.aws_iam_policy_document.external_secrets.json
+  policy = data.aws_iam_policy_document.plan_reads.json
 }

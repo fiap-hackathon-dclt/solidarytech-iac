@@ -1,12 +1,13 @@
-name: IaC — Apply (foundation)
+name: IaC — Foundation
 
+# A stage de vida longa, fora da cadeia que sobe e desce (o par do iac-bootstrap.yml do ToggleMaster).
 # O gate é o PR: o ruleset exige o plan verde antes do merge.
 on:
   push:
     branches: [main]
     paths:
       - "foundation/**"
-      - ".github/workflows/iac-apply-foundation.yml"
+      - ".github/workflows/iac-foundation.yml"
 
 permissions:
   id-token: write

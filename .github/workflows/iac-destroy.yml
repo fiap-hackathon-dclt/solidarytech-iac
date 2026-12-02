@@ -1,18 +1,22 @@
-name: IaC — Destroy (infra)
+name: IaC — Destroy (addons → infra)
 
 on:
   workflow_dispatch:
     inputs:
       confirm:
-        description: 'Digite exatamente "DESTROY" para derrubar a infra'
+        description: 'Digite exatamente "DESTROY" para derrubar o ambiente'
         type: string
         required: true
+  # Rede de segurança de custo: 04:00 UTC = 01:00 em Brasília (sem horário de verão desde 2019).
+  # Com o ambiente já derrubado, o destroy termina sem nada a fazer.
+  schedule:
+    - cron: "0 4 * * *"
 
 permissions:
   id-token: write
   contents: read
 
-# Mesmo grupo do apply: apply e destroy da infra nunca rodam juntos.
+# Mesmo grupo do apply: apply e destroy da cadeia nunca rodam juntos.
 concurrency:
   group: iac-infra
   cancel-in-progress: false
@@ -23,15 +27,21 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - env:
+          EVENT: ${{ github.event_name }}
           CONFIRM: ${{ inputs.confirm }}
         run: |
+          if [ "$EVENT" = "schedule" ]; then
+            echo "Disparo agendado: confirmação dispensada."
+            exit 0
+          fi
           if [ "$CONFIRM" != "DESTROY" ]; then
             echo "Abortado: o texto precisa ser exatamente DESTROY."
             exit 1
           fi
 
-  # O environment é o gate humano: não há PR nem plano para ler antes de um destroy.
   # O eks-cleanup remove antes o que os controllers criaram fora do state.
+  # Aprovação do environment só no disparo manual: de madrugada não há quem aprove.
+  # A ordem da expressão importa: '' é falso, e "agendado && '' || 'production'" daria 'production'.
   infra:
     needs: guard
     uses: fiap-hackathon-dclt/reusable-workflows/.github/workflows/terraform-destroy.yml@v2.1.0
@@ -40,7 +50,7 @@ jobs:
       state-bucket-prefix: solidarytech-iac-tfstate
       state-kms-key-arn: ${{ vars.TF_STATE_KMS_KEY_ARN }}
       aws-region: ${{ vars.AWS_REGION }}
-      environment: production
+      environment: ${{ github.event_name == 'workflow_dispatch' && 'production' || '' }}
       eks-cleanup: true
       eks-cluster-ssm-parameter: /solidarytech/iac/cluster-name
     secrets:

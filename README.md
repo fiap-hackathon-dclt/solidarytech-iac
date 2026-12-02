@@ -58,18 +58,22 @@ A stage `addons` (Argo CD, Karpenter, KEDA, External Secrets) entra depois, com 
 PR para a main ──▶ iac-plan.yml ──▶ terraform-plan (role solidarytech-iac-plan, só leitura)
                                       Validate ─┐
                                       Security ─┴─▶ Plan (foundation, infra) ─▶ comentário no PR
-merge ─▶ iac-apply-foundation.yml   só se o push tocar foundation/**
-merge ─▶ iac-apply-infra.yml        só se o push tocar infra/**, ou pelo botão "Run workflow"
-botão ─▶ iac-destroy-infra.yml      digitar DESTROY + aprovação do environment production
+merge ─▶ iac-foundation.yml   só se o push tocar foundation/**         (vida longa)
+merge ─▶ iac-apply.yml        cadeia infra → addons, no push em infra/** ou pelo botão
+botão ─▶ iac-destroy.yml      cadeia ao contrário: digitar DESTROY + aprovação do environment production
+01:00 ─▶ iac-destroy.yml      todo dia, agendado, sem confirmação
 ```
+
+É o desenho do ToggleMaster: um workflow por **ciclo de vida**, e não por stage. A cadeia que sobe e desce junta (`infra`, e depois a `addons`) fica num workflow só, encadeada com `needs:`. A `foundation`, que nunca é destruída, fica num workflow próprio, como o `iac-bootstrap.yml` de lá. O filtro de caminho do GitHub vale para o workflow inteiro: no mesmo workflow, um merge só na `foundation` recriaria a cadeia derrubada.
 
 Os workflows vivem no [`reusable-workflows`](https://github.com/fiap-hackathon-dclt/reusable-workflows); aqui ficam só gatilho, concorrência e parâmetros. **Não há gate de aprovação no apply**: o gate é o PR. Quem aprova o merge já leu o plano.
 
 **Subir e derrubar o ambiente:**
-- **Subir:** Actions → `IaC — Apply (infra)` → *Run workflow*.
-- **Derrubar:** Actions → `IaC — Destroy (infra)` → digite `DESTROY` e aprove no environment `production`. Antes do destroy, o workflow limpa os nós do Karpenter e os load balancers.
-- O apply e o destroy da `infra` dividem o mesmo grupo de concorrência e nunca rodam juntos.
-- **Atenção:** com a `infra` derrubada, um merge que toque `infra/**` sobe o ambiente de novo.
+- **Subir:** Actions → `IaC — Apply (infra → addons)` → *Run workflow*.
+- **Derrubar:** Actions → `IaC — Destroy (addons → infra)` → digite `DESTROY` e aprove no environment `production`. Antes do destroy, o workflow limpa os nós do Karpenter e os load balancers.
+- **Destroy agendado:** todo dia à 01:00 (Brasília), sem confirmação nem aprovação, como rede de segurança de custo. Com o ambiente já derrubado, ele termina sem nada a fazer.
+- O apply e o destroy da cadeia dividem o mesmo grupo de concorrência e nunca rodam juntos.
+- **Atenção:** com o ambiente derrubado, um merge que toque `infra/**` sobe tudo de novo.
 
 O Trivy e o Checkov avaliam também o código dos módulos baixados, com os valores desta stage: a biblioteca não tem esteira própria ([desafio 0015](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/desafios/0015-codigo-dos-modulos-sem-scan.md)). O [`.checkov.yaml`](.checkov.yaml) só ganha exceção com o achado na mão e a justificativa escrita ao lado. A primeira foi a `CKV_TF_1`, que pede módulo por hash de commit: os módulos vêm por tag, e as tags do `terraform-aws-modules` são protegidas por ruleset contra mudança.
 

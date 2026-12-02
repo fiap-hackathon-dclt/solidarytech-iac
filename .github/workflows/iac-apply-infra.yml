@@ -1,0 +1,41 @@
+name: IaC — Apply (infra)
+
+# Workflow próprio: um merge só na foundation não pode recriar a infra derrubada.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "infra/**"
+      - ".github/workflows/iac-apply-infra.yml"
+  # O botão de subir o ambiente depois de um destroy.
+  workflow_dispatch:
+
+permissions:
+  id-token: write
+  contents: read
+
+# Mesmo grupo do destroy: apply e destroy da infra nunca rodam juntos.
+concurrency:
+  group: iac-infra
+  cancel-in-progress: false
+
+jobs:
+  infra:
+    uses: fiap-hackathon-dclt/reusable-workflows/.github/workflows/terraform-apply.yml@v2.1.0
+    with:
+      stage: infra
+      state-bucket-prefix: solidarytech-iac-tfstate
+      state-kms-key-arn: ${{ vars.TF_STATE_KMS_KEY_ARN }}
+      aws-region: ${{ vars.AWS_REGION }}
+      summary-extra: |
+        #### Acessar o cluster
+
+        ```bash
+        aws eks update-kubeconfig --name eks-solidarytech --region ${{ vars.AWS_REGION }}
+        kubectl get nodes
+        ```
+
+        Só os usuários de `admin_iam_arns` (em `infra/variables.tf`) e a role da esteira têm acesso.
+        Os identificadores desta stage estão no SSM, em `/solidarytech/iac/`.
+    secrets:
+      aws-oidc-role-arn: ${{ vars.AWS_IAC_APPLY_ROLE_ARN }}

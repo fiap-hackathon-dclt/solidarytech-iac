@@ -1,10 +1,52 @@
-# Exceção só entra com o achado na mão e a justificativa escrita ao lado.
+# Exceção só com o achado na mão e o motivo escrito ao lado. Raciocínio completo nas ADRs 0027 e da stage infra.
 framework:
   - terraform
 
 quiet: true
 compact: true
 
+# Avalia o código dos módulos chamados, não só o deste repositório (desafio 0015).
+download-external-modules: true
+
 skip-check:
-  # Módulo por tag, não por hash: a biblioteca é da org e as tags v* não se movem (ruleset). ADR 0027.
+  # ── Decisões já tomadas ─────────────────────────────────────────────────────
+  # Módulo por tag, não por hash: as tags v* da biblioteca não se movem (ruleset). ADR 0027.
   - CKV_TF_1
+  # R4: endpoint público do EKS, aberto porque os runners do GitHub não têm IP fixo.
+  - CKV_AWS_38
+  - CKV_AWS_39
+  # D1: RDS numa AZ só.
+  - CKV_AWS_157
+  # D3: o ambiente sobe e desce; proteção contra exclusão travaria o destroy.
+  - CKV_AWS_293
+  # D5: PITR do DynamoDB fica para a frente de DR.
+  - CKV_AWS_28
+  # I5: sem rotação; a DATABASE_URL lida pelo pod ficaria velha a cada troca.
+  - CKV2_AWS_57
+  # E1: os parâmetros SSM guardam identificadores, não segredos.
+  - CKV2_AWS_34
+  # ECR com AES256: trocar para KMS recriaria os repositórios e apagaria as imagens, de código já público.
+  - CKV_AWS_136
+
+  # ── Falso positivo ──────────────────────────────────────────────────────────
+  # O Checkov 3.3.9 não conhece o EKS 1.37, versão padrão da AWS, com suporte até 11/2027.
+  - CKV_AWS_339
+  # Chaves com a policy padrão da AWS, que entrega o controle ao IAM; a maioria nem é criada aqui.
+  - CKV2_AWS_64
+  # O Checkov não liga o security group ao RDS dentro do módulo.
+  - CKV2_AWS_5
+
+  # ── Custo (FinOps), revisto na frente de FinOps ou de observabilidade ───────
+  # RDS: Performance Insights, Enhanced Monitoring, logs no CloudWatch, log de queries.
+  - CKV_AWS_353
+  - CKV_AWS_118
+  - CKV_AWS_129
+  - CKV2_AWS_30
+  # EKS: tipos extras de log e retenção de 1 ano, num ambiente destruído quando parado.
+  - CKV_AWS_37
+  - CKV_AWS_338
+  # Flow Logs da VPC.
+  - CKV2_AWS_11
+  # Bucket de relatórios: log de acesso exigiria outro bucket; não é dado crítico para replicar.
+  - CKV_AWS_18
+  - CKV_AWS_144

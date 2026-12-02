@@ -1,4 +1,4 @@
-name: IaC — Apply
+name: IaC — Apply (foundation)
 
 # O gate é o PR: o ruleset exige o plan verde antes do merge.
 on:
@@ -6,7 +6,7 @@ on:
     branches: [main]
     paths:
       - "foundation/**"
-      - ".github/workflows/iac-apply.yml"
+      - ".github/workflows/iac-apply-foundation.yml"
 
 permissions:
   id-token: write
@@ -14,13 +14,13 @@ permissions:
 
 # Cancelar um apply no meio deixa o state divergente da AWS.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: iac-foundation
   cancel-in-progress: false
 
 jobs:
   # Sem destroy: a foundation sobrevive ao ciclo de sobe e derruba do ambiente.
   foundation:
-    uses: fiap-hackathon-dclt/reusable-workflows/.github/workflows/terraform-apply.yml@v2.0.0
+    uses: fiap-hackathon-dclt/reusable-workflows/.github/workflows/terraform-apply.yml@v2.1.0
     with:
       stage: foundation
       state-bucket-prefix: solidarytech-iac-tfstate

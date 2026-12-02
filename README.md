@@ -25,8 +25,9 @@ Cada stage é um diretório com state próprio, separado pelo ciclo de vida dos 
 | Stage | State | Ciclo de vida |
 |---|---|---|
 | [`foundation/`](foundation/) | `solidarytech/foundation.tfstate` | Vida longa: **nunca é destruída**. As imagens no ECR e a role de CI sobrevivem ao ciclo de sobe e derruba do ambiente |
+| [`infra/`](infra/) | `solidarytech/infra.tfstate` | **Sobe e desce**: destruída quando o ambiente não está em uso. Os dados dos bancos não sobrevivem ao destroy |
 
-As demais stages entram conforme as frentes avançam, com a decisão registrada no [registro de decisões](https://github.com/fiap-hackathon-dclt/.github/tree/main/docs/decisoes).
+A stage `addons` (Argo CD, Karpenter, KEDA, External Secrets) entra depois, com a decisão registrada no [registro de decisões](https://github.com/fiap-hackathon-dclt/.github/tree/main/docs/decisoes).
 
 ### `foundation`
 
@@ -37,28 +38,51 @@ As demais stages entram conforme as frentes avançam, com a decisão registrada 
 | `github.tf` | Variable `AWS_ROLE_ARN` no `solidarytech-microservices`, com o ARN da role acima |
 | `providers.tf` | As tags obrigatórias em `default_tags`, e o provider `github` com o token lido do SSM |
 
+### `infra`
+
+| Arquivo | O que cria |
+|---|---|
+| `network.tf` | VPC `10.10.0.0/16` em 2 AZs: subnets públicas /24, só para o NAT, e privadas /20. **Um NAT só** |
+| `cluster.tf` | EKS 1.37 com endpoint público e privado, node group fixo de 2× t3.large on-demand (até 3), admins por access entry, e a parte AWS do Karpenter. **Sem AWS Load Balancer Controller**: nada é exposto, o acesso é por port-forward |
+| `data.tf` | PostgreSQL 18 numa instância `db.t4g.micro` por serviço (`ngo`, `donation`); as tabelas DynamoDB `SolidaryTechVolunteers` e `SolidaryTechAnalytics` (TTL em `expira_em`); a fila `solidarytech-donations` com DLQ após 5 tentativas |
+| `reports.tf` | O bucket de relatórios dos scanners, pelo módulo `s3`, avisando a fila `solidarytech-scan-reports` (ADR 0019) |
+| `secrets.tf` | As senhas dos bancos, geradas aqui e guardadas no Secrets Manager com a `DATABASE_URL` pronta, numa chave KMS própria |
+| `iam.tf` | Uma role IRSA por serviço, só com as chamadas que o código faz; as roles do KEDA e do External Secrets; e a leitura dos segredos pela role de plan |
+| `ssm.tf` | Os identificadores em `/solidarytech/iac/`, lidos pela stage `addons` e pelo GitOps |
+
+**Custo ligada:** cerca de US$ 0,35/h, medido na API de preços da AWS (EKS US$ 0,10, NAT US$ 0,045, nós US$ 0,166, bancos US$ 0,032).
+
 ## Esteira
 
 ```
-PR para a main ──▶ iac-plan.yml  ──▶ terraform-plan  (role solidarytech-iac-plan, somente leitura)
-                                       Validate ─┐
-                                       Security ─┴─▶ Plan ─▶ comentário no PR
-merge ──────────▶ iac-apply.yml ──▶ terraform-apply (role solidarytech-iac-apply)
-                  só se o push tocar foundation/**
+PR para a main ──▶ iac-plan.yml ──▶ terraform-plan (role solidarytech-iac-plan, só leitura)
+                                      Validate ─┐
+                                      Security ─┴─▶ Plan (foundation, infra) ─▶ comentário no PR
+merge ─▶ iac-apply-foundation.yml   só se o push tocar foundation/**
+merge ─▶ iac-apply-infra.yml        só se o push tocar infra/**, ou pelo botão "Run workflow"
+botão ─▶ iac-destroy-infra.yml      digitar DESTROY + aprovação do environment production
 ```
 
 Os workflows vivem no [`reusable-workflows`](https://github.com/fiap-hackathon-dclt/reusable-workflows); aqui ficam só gatilho, concorrência e parâmetros. **Não há gate de aprovação no apply**: o gate é o PR. Quem aprova o merge já leu o plano.
 
-O Trivy ignora os módulos baixados ([`trivy.yaml`](trivy.yaml)): achado no código do `terraform-aws-modules` se corrige lá. O [`.checkov.yaml`](.checkov.yaml) só ganha exceção com o achado na mão e a justificativa escrita ao lado. A única até aqui é a `CKV_TF_1`, que pede módulo por hash de commit: os módulos vêm por tag, e as tags do `terraform-aws-modules` são protegidas por ruleset contra mudança.
+**Subir e derrubar o ambiente:**
+- **Subir:** Actions → `IaC — Apply (infra)` → *Run workflow*.
+- **Derrubar:** Actions → `IaC — Destroy (infra)` → digite `DESTROY` e aprove no environment `production`. Antes do destroy, o workflow limpa os nós do Karpenter e os load balancers.
+- O apply e o destroy da `infra` dividem o mesmo grupo de concorrência e nunca rodam juntos.
+- **Atenção:** com a `infra` derrubada, um merge que toque `infra/**` sobe o ambiente de novo.
+
+O Trivy e o Checkov avaliam também o código dos módulos baixados, com os valores desta stage: a biblioteca não tem esteira própria ([desafio 0015](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/desafios/0015-codigo-dos-modulos-sem-scan.md)). O [`.checkov.yaml`](.checkov.yaml) só ganha exceção com o achado na mão e a justificativa escrita ao lado. A primeira foi a `CKV_TF_1`, que pede módulo por hash de commit: os módulos vêm por tag, e as tags do `terraform-aws-modules` são protegidas por ruleset contra mudança.
 
 ### Ruleset da `main`
 
-O ruleset `protection-main` exige PR e os três checks do plan verdes, com a branch atualizada:
+O ruleset `protection-main` exige PR e os cinco checks do plan verdes, com a branch atualizada:
 
 ```
 iac / Validate (foundation)
+iac / Validate (infra)
 iac / Security
 iac / Plan (foundation)
+iac / Plan (infra)
 ```
 
 **Renomear o job `iac` do `iac-plan.yml` trava o merge de todos os PRs**, esperando checks que ninguém mais reporta. Uma stage nova no plan também precisa entrar na lista.
@@ -89,4 +113,4 @@ A intenção é declará-las uma vez, no provider, para que cheguem a tudo o que
 
 ## Estado
 
-Bootstrap aplicado em 30/11/2026. Stage `foundation` e esteira de IaC escritas em 01/12/2026 ([ADR 0027](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0027-esteira-de-iac-e-stage-foundation.md)).
+Bootstrap aplicado em 30/11/2026. Stage `foundation` e esteira de IaC escritas em 01/12/2026 ([ADR 0027](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0027-esteira-de-iac-e-stage-foundation.md)), com a `foundation` aplicada no mesmo dia. Stage `infra` escrita em 01/12/2026.

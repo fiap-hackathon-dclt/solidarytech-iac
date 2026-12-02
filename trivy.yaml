@@ -1,8 +1,4 @@
-# Achado em módulo baixado se corrige no terraform-aws-modules, não aqui.
-misconfiguration:
-  terraform:
-    exclude-downloaded-modules: true
-
+# Os módulos baixados são avaliados com os valores desta stage: a biblioteca não tem esteira (desafio 0015).
 severity:
   - HIGH
   - CRITICAL

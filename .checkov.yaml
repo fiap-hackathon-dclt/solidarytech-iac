@@ -27,6 +27,8 @@ skip-check:
   - CKV2_AWS_34
   # ECR com AES256: trocar para KMS recriaria os repositórios e apagaria as imagens, de código já público.
   - CKV_AWS_136
+  # Desafio 0016: versão exata, mudada só por PR; com a automática, uma minor da AWS quebraria o apply seguinte.
+  - CKV_AWS_226
 
   # ── Falso positivo ──────────────────────────────────────────────────────────
   # O Checkov 3.3.9 não conhece o EKS 1.37, versão padrão da AWS, com suporte até 11/2027.

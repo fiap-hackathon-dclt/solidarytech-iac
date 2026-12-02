@@ -1,12 +1,13 @@
-name: IaC — Apply (infra)
+name: IaC — Apply (infra → addons)
 
-# Workflow próprio: um merge só na foundation não pode recriar a infra derrubada.
+# A cadeia que sobe e desce junta. A addons entra como job com needs: infra.
+# A foundation tem workflow próprio: um merge só nela não pode recriar a cadeia derrubada.
 on:
   push:
     branches: [main]
     paths:
       - "infra/**"
-      - ".github/workflows/iac-apply-infra.yml"
+      - ".github/workflows/iac-apply.yml"
   # O botão de subir o ambiente depois de um destroy.
   workflow_dispatch:
 
@@ -14,7 +15,7 @@ permissions:
   id-token: write
   contents: read
 
-# Mesmo grupo do destroy: apply e destroy da infra nunca rodam juntos.
+# Mesmo grupo do destroy: apply e destroy da cadeia nunca rodam juntos.
 concurrency:
   group: iac-infra
   cancel-in-progress: false
@@ -37,5 +38,7 @@ jobs:
 
         Só os usuários de `admin_iam_arns` (em `infra/variables.tf`) e a role da esteira têm acesso.
         Os identificadores desta stage estão no SSM, em `/solidarytech/iac/`.
+
+        O destroy agendado derruba o ambiente todo dia à 01:00 (Brasília).
     secrets:
       aws-oidc-role-arn: ${{ vars.AWS_IAC_APPLY_ROLE_ARN }}

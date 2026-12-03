@@ -1,6 +1,6 @@
 # bootstrap
 
-O mínimo para o Terraform rodar pelo GitHub Actions, criado por um script bash rodado **uma vez, na máquina de quem administra a conta**. O Terraform não consegue criar o próprio backend nem a role que a esteira assume para rodá-lo; isso, e só isso, nasce aqui.
+O mínimo para o Terraform rodar pelo GitHub Actions, criado por um script bash rodado **uma vez, na máquina de quem administra a conta**. O Terraform não consegue criar o próprio backend nem a role que a esteira assume para rodá-lo; isso nasce aqui. Também nascem aqui os segredos que o Terraform não deve gerar, porque iriam em texto claro para o state: a senha do Argo CD e a deploy key do CD. A deploy key tem um motivo a mais: registrá-la exige a permissão *Administration* do repositório, que o token do Terraform não tem ([ADR 0025](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0025-variables-pelo-terraform-segredos-na-aws.md)).
 
 O porquê de ser um script, e não uma stage Terraform ou uma esteira, está na [ADR 0024](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0024-bootstrap-em-bash.md).
 
@@ -28,6 +28,8 @@ s3://solidarytech-iac-tfstate-<conta>  ← state, com KMS e lock nativo
 | Role `solidarytech-iac-apply` | `AdministratorAccess`. Assumível apenas em push na `main` e no environment `production` |
 | Parâmetro SSM `/solidarytech/github/terraform-token` | O token que o provider `github` do Terraform usa. Gravado só quando informado |
 | Parâmetro SSM `/solidarytech/argocd/admin-password` | A senha fixa do `admin` do Argo CD, lida pela stage `addons`. Gravada só quando informada em `ARGOCD_ADMIN_PASSWORD` |
+| Parâmetro SSM `/solidarytech/github/gitops-deploy-key` | A chave privada da deploy key que o CD usa para gravar a tag no `solidarytech-gitops` ([ADR 0035](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0035-cd-automatico-com-deploy-key-no-ssm.md)). Gerada pelo script, nunca digitada |
+| Deploy key `solidarytech-cd` no `solidarytech-gitops` | A chave pública, com escrita só nesse repositório. Registrada com o login do `gh`: se a autorização do GitHub CLI for revogada na conta de quem rodou o script, o GitHub apaga a chave, e rodar o script de novo gera outra |
 | 5 variables no `solidarytech-iac` | `AWS_REGION`, `TF_STATE_BUCKET`, `TF_STATE_KMS_KEY_ARN`, `AWS_IAC_PLAN_ROLE_ARN`, `AWS_IAC_APPLY_ROLE_ARN` |
 
 A condição `sub` das duas roles é exata e leva os IDs da org e do repositório: `repo:fiap-hackathon-dclt@<id>/solidarytech-iac@<id>:pull_request`. É o formato que o GitHub usa para repositórios criados depois de 15/07/2026. O script lê o prefixo pela API, sem número escrito no código, e para com erro se não conseguir ([desafio 0012](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/desafios/0012-sub-do-oidc-com-ids.md)):
@@ -42,7 +44,7 @@ Todos os recursos levam as tags `Project=SolidaryTech`, `Environment=Production`
 
 ## Como rodar
 
-Pré-requisitos: AWS CLI v2 com credencial de administrador da conta, e `gh` com login numa conta que administre o `solidarytech-iac`.
+Pré-requisitos: AWS CLI v2 com credencial de administrador da conta, `gh` com login numa conta que administre o `solidarytech-iac` e o `solidarytech-gitops`, e `ssh-keygen`.
 
 ```bash
 cd bootstrap
@@ -63,9 +65,19 @@ A região padrão é `us-east-1`; outra região vai em `AWS_REGION`.
 
 O script é idempotente. Só a criação é condicional; as configurações são reaplicadas a cada execução. Rodar de novo corrige o que alguém tiver mudado na mão, e é assim que o token entra.
 
+A deploy key só é gerada de novo quando falta uma das metades, a pública no GitHub ou a privada no SSM. Para trocá-la de propósito, por exemplo depois de um vazamento:
+
+```bash
+ROTATE_DEPLOY_KEY=1 AWS_PROFILE=<perfil> ./bootstrap.sh
+```
+
+A chave pública antiga é apagada do GitHub antes de a nova ser registrada.
+
 ## Windows
 
 No Git Bash, um argumento que começa com `/` é convertido em caminho do Windows antes de chegar ao `aws.exe`: o parâmetro `/solidarytech/github/terraform-token` seria gravado como `C:/Program Files/Git/solidarytech/...`, sem erro nenhum. O script exporta `MSYS_NO_PATHCONV=1` logo no início para impedir isso; no Linux e no Mac a variável não faz nada.
+
+O efeito colateral aparece na deploy key: o arquivo temporário do `mktemp` fica em `/tmp/...`, caminho que o `aws.exe` e o `gh.exe` não encontram (`No such file or directory`). O script converte o caminho com `cygpath -m`, que só existe no Git Bash; nos outros sistemas, usa o caminho como está.
 
 ## Custo
 
@@ -82,6 +94,9 @@ aws iam delete-role-policy --role-name solidarytech-iac-plan --policy-name state
 aws iam detach-role-policy --role-name solidarytech-iac-plan --policy-arn arn:aws:iam::aws:policy/ReadOnlyAccess
 aws iam delete-role --role-name solidarytech-iac-plan
 aws ssm delete-parameter --name /solidarytech/github/terraform-token
+gh repo deploy-key list --repo fiap-hackathon-dclt/solidarytech-gitops   # anote o ID da solidarytech-cd
+gh repo deploy-key delete <id> --repo fiap-hackathon-dclt/solidarytech-gitops
+aws ssm delete-parameter --name /solidarytech/github/gitops-deploy-key
 # esvaziar o bucket, incluindo todas as versões, antes de apagá-lo
 aws s3api delete-bucket --bucket solidarytech-iac-tfstate-<conta>
 KEY_ID=$(aws kms describe-key --key-id alias/solidarytech-iac-tfstate --query KeyMetadata.KeyId --output text)

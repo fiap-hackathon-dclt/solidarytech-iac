@@ -8,7 +8,7 @@ Os módulos vêm do [`terraform-aws-modules`](https://github.com/fiap-hackathon-
 
 | Bloco | Recursos |
 |---|---|
-| **Bootstrap** (script) | Estado remoto em S3 com KMS, roles da esteira de IaC por OIDC, variables do GitHub para a esteira |
+| **Bootstrap** (script) | Estado remoto em S3 com KMS, roles da esteira de IaC por OIDC, variables do GitHub para a esteira, deploy key do CD no repositório GitOps |
 | **Fundação** | Repositórios ECR, role de CI dos microsserviços, variables do GitHub pelo provider `github`. Vida longa: não é destruída com o resto do ambiente |
 | **Rede** | VPC, subnets, NAT e security groups |
 | **Cluster** | Amazon EKS e os pré-requisitos dos seus controladores |
@@ -33,8 +33,8 @@ Cada stage é um diretório com state próprio, separado pelo ciclo de vida dos 
 | Arquivo | O que cria |
 |---|---|
 | `ecr.tf` | `solidarytech/{ngo,donation,volunteer,analytics}-service`, `IMMUTABLE`, scan no push, sem tag expira em 7 dias, 30 imagens com tag por repositório |
-| `ci-role.tf` | `solidarytech-ci-microservices`: assumida só pelo push na `main` do `solidarytech-microservices`; push nos 4 repositórios e envio de relatórios ao bucket de scans |
-| `github.tf` | Variable `AWS_ROLE_ARN` no `solidarytech-microservices`, com o ARN da role acima |
+| `ci-role.tf` | `solidarytech-ci-microservices`: assumida só pelo push na `main` do `solidarytech-microservices`; push nos 4 repositórios, envio de relatórios ao bucket de scans e leitura da deploy key do GitOps no SSM. O `kms:Decrypt` vale só para esse parâmetro, pelo contexto de criptografia `PARAMETER_ARN` ([ADR 0035](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0035-cd-automatico-com-deploy-key-no-ssm.md)) |
+| `github.tf` | Variables `AWS_ROLE_ARN` e `ECR_REGISTRY` no `solidarytech-microservices`: o ARN da role acima e o endereço do registry, com que o CD monta a imagem |
 | `providers.tf` | As tags obrigatórias em `default_tags`, e o provider `github` com o token lido do SSM |
 
 ### `infra`

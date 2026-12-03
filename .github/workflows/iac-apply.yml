@@ -40,7 +40,7 @@ jobs:
         Só os usuários de `admin_iam_arns` (em `infra/variables.tf`) e a role da esteira têm acesso.
         Os identificadores desta stage estão no SSM, em `/solidarytech/iac/`.
 
-        O destroy agendado derruba o ambiente todo dia à 01:00 (Brasília).
+        O destroy agendado derruba o ambiente todo dia às 01:23 (Brasília), com nova tentativa às 02:47.
     secrets:
       aws-oidc-role-arn: ${{ vars.AWS_IAC_APPLY_ROLE_ARN }}
 

@@ -7,10 +7,12 @@ on:
         description: 'Digite exatamente "DESTROY" para derrubar o ambiente'
         type: string
         required: true
-  # Rede de segurança de custo: 04:00 UTC = 01:00 em Brasília (sem horário de verão desde 2019).
+  # Rede de segurança de custo: 01:23 e 02:47 em Brasília (UTC-3, sem horário de verão).
+  # Fora do minuto cheio, e duas vezes: o GitHub pode descartar um agendado (desafio 0018).
   # Com o ambiente já derrubado, o destroy termina sem nada a fazer.
   schedule:
-    - cron: "0 4 * * *"
+    - cron: "23 4 * * *"
+    - cron: "47 5 * * *"
 
 permissions:
   id-token: write

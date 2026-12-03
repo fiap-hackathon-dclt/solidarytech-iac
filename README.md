@@ -83,7 +83,7 @@ PR para a main ──▶ iac-plan.yml ──▶ terraform-plan (role solidarytec
 merge ─▶ iac-foundation.yml   só se o push tocar foundation/**         (vida longa)
 merge ─▶ iac-apply.yml        cadeia infra → addons, no push em infra/** ou addons/**, ou pelo botão
 botão ─▶ iac-destroy.yml      cadeia ao contrário: digitar DESTROY + aprovação do environment production
-01:00 ─▶ iac-destroy.yml      todo dia, agendado, sem confirmação
+01:23 ─▶ iac-destroy.yml      todo dia, agendado, sem confirmação (e de novo às 02:47)
 ```
 
 É o desenho do ToggleMaster: um workflow por **ciclo de vida**, e não por stage. A cadeia que sobe e desce junta (`infra`, e depois a `addons`) fica num workflow só, encadeada com `needs:`. A `foundation`, que nunca é destruída, fica num workflow próprio, como o `iac-bootstrap.yml` de lá. O filtro de caminho do GitHub vale para o workflow inteiro: no mesmo workflow, um merge só na `foundation` recriaria a cadeia derrubada.
@@ -93,7 +93,7 @@ Os workflows vivem no [`reusable-workflows`](https://github.com/fiap-hackathon-d
 **Subir e derrubar o ambiente:**
 - **Subir:** Actions → `IaC — Apply (infra → addons)` → *Run workflow*.
 - **Derrubar:** Actions → `IaC — Destroy (addons → infra)` → digite `DESTROY` e aprove no environment `production`. Antes do destroy, o workflow limpa os nós do Karpenter e os load balancers.
-- **Destroy agendado:** todo dia à 01:00 (Brasília), sem confirmação nem aprovação, como rede de segurança de custo. Com o ambiente já derrubado, ele termina sem nada a fazer: um job confere antes se o cluster existe, e a `addons`, que lê o cluster na configuração dos providers, é pulada.
+- **Destroy agendado:** todo dia às 01:23 e de novo às 02:47 (Brasília), sem confirmação nem aprovação, como rede de segurança de custo. Fora do minuto cheio e duas vezes, porque o GitHub pode descartar um agendado nos horários de pico ([desafio 0018](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/desafios/0018-destroy-agendado-nao-rodou.md)). Com o ambiente já derrubado, ele termina sem nada a fazer: um job confere antes se o cluster existe, e a `addons`, que lê o cluster na configuração dos providers, é pulada.
 - **O plan da `addons` não reprova o PR** (`required: false`): com o ambiente derrubado, não há cluster para ele ler.
 - O apply e o destroy da cadeia dividem o mesmo grupo de concorrência e nunca rodam juntos.
 - **Atenção:** com o ambiente derrubado, um merge que toque `infra/**` sobe tudo de novo.

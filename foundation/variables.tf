@@ -49,3 +49,9 @@ variable "github_token_parameter" {
   type        = string
   default     = "/solidarytech/github/terraform-token"
 }
+
+variable "gitops_deploy_key_parameter" {
+  description = "Parâmetro SecureString do SSM com a chave privada da deploy key do repositório GitOps, gerado pelo bootstrap."
+  type        = string
+  default     = "/solidarytech/github/gitops-deploy-key"
+}

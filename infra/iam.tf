@@ -124,16 +124,11 @@ module "irsa_external_secrets" {
 data "aws_iam_policy_document" "plan_reads" {
   source_policy_documents = [data.aws_iam_policy_document.external_secrets.json]
 
+  # Sem condição: o ECR público não manda o sts:AWSServiceName, e a condição negava o token (desafio 0019).
   statement {
     sid       = "TokenDoEcrPublico"
     actions   = ["sts:GetServiceBearerToken"]
     resources = ["*"]
-
-    condition {
-      test     = "StringEquals"
-      variable = "sts:AWSServiceName"
-      values   = ["ecr-public.amazonaws.com"]
-    }
   }
 }
 

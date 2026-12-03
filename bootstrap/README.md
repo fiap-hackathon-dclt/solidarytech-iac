@@ -27,6 +27,7 @@ s3://solidarytech-iac-tfstate-<conta>  ← state, com KMS e lock nativo
 | Role `solidarytech-iac-plan` | `ReadOnlyAccess`, mais leitura do state, gravação **só do `.tflock`** e leitura do token. Assumível apenas em `pull_request` |
 | Role `solidarytech-iac-apply` | `AdministratorAccess`. Assumível apenas em push na `main` e no environment `production` |
 | Parâmetro SSM `/solidarytech/github/terraform-token` | O token que o provider `github` do Terraform usa. Gravado só quando informado |
+| Parâmetro SSM `/solidarytech/argocd/admin-password` | A senha fixa do `admin` do Argo CD, lida pela stage `addons`. Gravada só quando informada em `ARGOCD_ADMIN_PASSWORD` |
 | 5 variables no `solidarytech-iac` | `AWS_REGION`, `TF_STATE_BUCKET`, `TF_STATE_KMS_KEY_ARN`, `AWS_IAC_PLAN_ROLE_ARN`, `AWS_IAC_APPLY_ROLE_ARN` |
 
 A condição `sub` das duas roles é exata e leva os IDs da org e do repositório: `repo:fiap-hackathon-dclt@<id>/solidarytech-iac@<id>:pull_request`. É o formato que o GitHub usa para repositórios criados depois de 15/07/2026. O script lê o prefixo pela API, sem número escrito no código, e para com erro se não conseguir ([desafio 0012](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/desafios/0012-sub-do-oidc-com-ids.md)):

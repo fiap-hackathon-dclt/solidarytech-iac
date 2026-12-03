@@ -26,8 +26,7 @@ Cada stage é um diretório com state próprio, separado pelo ciclo de vida dos 
 |---|---|---|
 | [`foundation/`](foundation/) | `solidarytech/foundation.tfstate` | Vida longa: **nunca é destruída**. As imagens no ECR e a role de CI sobrevivem ao ciclo de sobe e derruba do ambiente |
 | [`infra/`](infra/) | `solidarytech/infra.tfstate` | **Sobe e desce**: destruída quando o ambiente não está em uso. Os dados dos bancos não sobrevivem ao destroy |
-
-A stage `addons` (Argo CD, Karpenter, KEDA, External Secrets) entra depois, com a decisão registrada no [registro de decisões](https://github.com/fiap-hackathon-dclt/.github/tree/main/docs/decisoes).
+| [`addons/`](addons/) | `solidarytech/addons.tfstate` | **Sobe e desce junto com a `infra`**: aplicada logo depois dela, e destruída antes |
 
 ### `foundation`
 
@@ -52,14 +51,37 @@ A stage `addons` (Argo CD, Karpenter, KEDA, External Secrets) entra depois, com 
 
 **Custo ligada:** cerca de US$ 0,35/h, medido na API de preços da AWS (EKS US$ 0,10, NAT US$ 0,045, nós US$ 0,166, bancos US$ 0,032).
 
+### `addons`
+
+A base da plataforma, instalada por Terraform (`helm_release`), porque precisa dos ARNs e dos nomes que a `infra` exporta no SSM. O resto, como os serviços, o Datadog e o DefectDojo, entra pelo Argo CD.
+
+| Arquivo | O que instala |
+|---|---|
+| `argocd.tf` | Argo CD, com a senha fixa do `admin` lida do SSM, e a *root application* apontando para `applications/` no `solidarytech-gitops` (app of apps) |
+| `platform.tf` | metrics-server; External Secrets com o `ClusterSecretStore` `aws-secrets-manager`; KEDA com a role IRSA da `infra` |
+| `karpenter.tf` | Karpenter 1.15.3 no node group fixo, e o `NodePool` e o `EC2NodeClass`: **só spot**, famílias t/m/c, até **16 vCPU** somados, com as tags obrigatórias nos nós |
+| `charts/` | Os dois charts locais: o `ClusterSecretStore` (API `external-secrets.io/v1`) e o `NodePool` com o `EC2NodeClass` |
+
+**Acessar o Argo CD:** nada é exposto, o acesso é por túnel.
+
+```bash
+aws eks update-kubeconfig --name eks-solidarytech --region us-east-1
+kubectl port-forward svc/argocd-server -n argocd 8080:443
+aws ssm get-parameter --name /solidarytech/argocd/admin-password --with-decryption --query Parameter.Value --output text
+```
+
+Abra <https://localhost:8080> e entre com o usuário `admin` e a senha do SSM. A senha fica fora de qualquer stage destruída, gravada pelo bootstrap (`ARGOCD_ADMIN_PASSWORD`).
+
+**Custo:** zero próprio enquanto tudo couber no node group fixo. O Karpenter só sobe nós spot extras se um pod não couber, até o teto de 16 vCPU.
+
 ## Esteira
 
 ```
 PR para a main ──▶ iac-plan.yml ──▶ terraform-plan (role solidarytech-iac-plan, só leitura)
                                       Validate ─┐
-                                      Security ─┴─▶ Plan (foundation, infra) ─▶ comentário no PR
+                                      Security ─┴─▶ Plan (foundation, infra, addons) ─▶ comentário no PR
 merge ─▶ iac-foundation.yml   só se o push tocar foundation/**         (vida longa)
-merge ─▶ iac-apply.yml        cadeia infra → addons, no push em infra/** ou pelo botão
+merge ─▶ iac-apply.yml        cadeia infra → addons, no push em infra/** ou addons/**, ou pelo botão
 botão ─▶ iac-destroy.yml      cadeia ao contrário: digitar DESTROY + aprovação do environment production
 01:00 ─▶ iac-destroy.yml      todo dia, agendado, sem confirmação
 ```
@@ -71,7 +93,8 @@ Os workflows vivem no [`reusable-workflows`](https://github.com/fiap-hackathon-d
 **Subir e derrubar o ambiente:**
 - **Subir:** Actions → `IaC — Apply (infra → addons)` → *Run workflow*.
 - **Derrubar:** Actions → `IaC — Destroy (addons → infra)` → digite `DESTROY` e aprove no environment `production`. Antes do destroy, o workflow limpa os nós do Karpenter e os load balancers.
-- **Destroy agendado:** todo dia à 01:00 (Brasília), sem confirmação nem aprovação, como rede de segurança de custo. Com o ambiente já derrubado, ele termina sem nada a fazer.
+- **Destroy agendado:** todo dia à 01:00 (Brasília), sem confirmação nem aprovação, como rede de segurança de custo. Com o ambiente já derrubado, ele termina sem nada a fazer: um job confere antes se o cluster existe, e a `addons`, que lê o cluster na configuração dos providers, é pulada.
+- **O plan da `addons` não reprova o PR** (`required: false`): com o ambiente derrubado, não há cluster para ele ler.
 - O apply e o destroy da cadeia dividem o mesmo grupo de concorrência e nunca rodam juntos.
 - **Atenção:** com o ambiente derrubado, um merge que toque `infra/**` sobe tudo de novo.
 
@@ -79,15 +102,19 @@ O Trivy e o Checkov avaliam também o código dos módulos baixados, com os valo
 
 ### Ruleset da `main`
 
-O ruleset `protection-main` exige PR e os cinco checks do plan verdes, com a branch atualizada:
+O ruleset `protection-main` exige PR e os sete checks do plan verdes, com a branch atualizada:
 
 ```
 iac / Validate (foundation)
 iac / Validate (infra)
+iac / Validate (addons)
 iac / Security
 iac / Plan (foundation)
 iac / Plan (infra)
+iac / Plan (addons)
 ```
+
+O `Plan (addons)` fica verde mesmo quando o plan falha por falta de cluster: o passo tem `continue-on-error`, e o resumo marca ⚠️.
 
 **Renomear o job `iac` do `iac-plan.yml` trava o merge de todos os PRs**, esperando checks que ninguém mais reporta. Uma stage nova no plan também precisa entrar na lista.
 

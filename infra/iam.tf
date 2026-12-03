@@ -40,7 +40,7 @@ locals {
 }
 
 module "irsa_service" {
-  source   = "github.com/fiap-hackathon-dclt/terraform-aws-modules//iam-irsa?ref=v1.1.0"
+  source   = "github.com/fiap-hackathon-dclt/terraform-aws-modules//iam-irsa?ref=v1.2.0"
   for_each = local.service_policies
 
   name              = "role-eks-${var.project}-${each.key}"
@@ -68,7 +68,7 @@ data "aws_iam_policy_document" "keda" {
 }
 
 module "irsa_keda" {
-  source = "github.com/fiap-hackathon-dclt/terraform-aws-modules//iam-irsa?ref=v1.1.0"
+  source = "github.com/fiap-hackathon-dclt/terraform-aws-modules//iam-irsa?ref=v1.2.0"
 
   name              = "role-eks-${var.project}-keda"
   oidc_provider_arn = module.eks.oidc_provider_arn
@@ -102,7 +102,7 @@ data "aws_iam_policy_document" "external_secrets" {
 }
 
 module "irsa_external_secrets" {
-  source = "github.com/fiap-hackathon-dclt/terraform-aws-modules//iam-irsa?ref=v1.1.0"
+  source = "github.com/fiap-hackathon-dclt/terraform-aws-modules//iam-irsa?ref=v1.2.0"
 
   name              = "role-eks-${var.project}-external-secrets"
   oidc_provider_arn = module.eks.oidc_provider_arn
@@ -120,8 +120,25 @@ module "irsa_external_secrets" {
 # ── Esteira ───────────────────────────────────────────────────────────────────
 
 # O plan relê o valor dos segredos que esta stage criou. A senha já está no state, que essa role lê.
+# E o plan da addons baixa o chart do Karpenter do ECR público, que exige um token de serviço.
+data "aws_iam_policy_document" "plan_reads" {
+  source_policy_documents = [data.aws_iam_policy_document.external_secrets.json]
+
+  statement {
+    sid       = "TokenDoEcrPublico"
+    actions   = ["sts:GetServiceBearerToken"]
+    resources = ["*"]
+
+    condition {
+      test     = "StringEquals"
+      variable = "sts:AWSServiceName"
+      values   = ["ecr-public.amazonaws.com"]
+    }
+  }
+}
+
 resource "aws_iam_role_policy" "plan_reads_secrets" {
   name   = "le-segredos-da-infra"
   role   = var.iac_plan_role_name
-  policy = data.aws_iam_policy_document.external_secrets.json
+  policy = data.aws_iam_policy_document.plan_reads.json
 }

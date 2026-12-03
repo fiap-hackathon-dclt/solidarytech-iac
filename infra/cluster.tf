@@ -1,5 +1,5 @@
 module "eks" {
-  source = "github.com/fiap-hackathon-dclt/terraform-aws-modules//eks?ref=v1.1.0"
+  source = "github.com/fiap-hackathon-dclt/terraform-aws-modules//eks?ref=v1.2.0"
 
   cluster_name    = local.cluster_name
   cluster_version = var.cluster_version
@@ -44,21 +44,34 @@ module "eks" {
     }
   }
 
-  access_entries = {
-    for arn in var.admin_iam_arns : replace(arn, "/[^a-zA-Z0-9]/", "-") => {
-      principal_arn = arn
-      policy_associations = {
-        admin = {
-          policy_arn = "arn:aws:eks::aws:cluster-access-policy/AmazonEKSClusterAdminPolicy"
+  access_entries = merge(
+    {
+      for arn in var.admin_iam_arns : replace(arn, "/[^a-zA-Z0-9]/", "-") => {
+        principal_arn = arn
+        policy_associations = {
+          admin = {
+            policy_arn = "arn:aws:eks::aws:cluster-access-policy/AmazonEKSClusterAdminPolicy"
+          }
         }
       }
-    }
-  }
+    },
+    {
+      # O plan da addons lê o estado dos releases do Helm, que fica em Secrets: leitura só, com Secrets.
+      iac-plan = {
+        principal_arn = "arn:aws:iam::${local.account_id}:role/${var.iac_plan_role_name}"
+        policy_associations = {
+          view = {
+            policy_arn = "arn:aws:eks::aws:cluster-access-policy/AmazonEKSAdminViewPolicy"
+          }
+        }
+      }
+    },
+  )
 }
 
 # A parte AWS do Karpenter. O controller é instalado na stage addons, na linha 1.15.x.
 module "karpenter" {
-  source = "github.com/fiap-hackathon-dclt/terraform-aws-modules//eks-karpenter?ref=v1.1.0"
+  source = "github.com/fiap-hackathon-dclt/terraform-aws-modules//eks-karpenter?ref=v1.2.0"
 
   cluster_name      = module.eks.cluster_name
   oidc_provider_arn = module.eks.oidc_provider_arn

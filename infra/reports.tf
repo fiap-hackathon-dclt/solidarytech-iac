@@ -25,7 +25,7 @@ data "aws_iam_policy_document" "reports_queue" {
 }
 
 module "sqs_reports" {
-  source = "github.com/fiap-hackathon-dclt/terraform-aws-modules//sqs?ref=v1.1.0"
+  source = "github.com/fiap-hackathon-dclt/terraform-aws-modules//sqs?ref=v1.2.0"
 
   name   = "${var.project}-scan-reports"
   policy = data.aws_iam_policy_document.reports_queue.json
@@ -36,7 +36,7 @@ module "sqs_reports" {
 }
 
 module "s3_reports" {
-  source = "github.com/fiap-hackathon-dclt/terraform-aws-modules//s3?ref=v1.1.0"
+  source = "github.com/fiap-hackathon-dclt/terraform-aws-modules//s3?ref=v1.2.0"
 
   bucket_name   = local.reports_bucket
   force_destroy = true

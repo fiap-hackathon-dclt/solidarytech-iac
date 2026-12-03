@@ -1,0 +1,12 @@
+clusterName: ""
+nodeRole: ""
+amiAlias: al2023@latest
+capacityTypes:
+  - spot
+instanceCategories:
+  - t
+  - m
+  - c
+cpuLimit: 16
+consolidateAfter: 1m
+tags: {}

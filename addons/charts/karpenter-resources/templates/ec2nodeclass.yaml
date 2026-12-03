@@ -1,0 +1,24 @@
+apiVersion: karpenter.k8s.aws/v1
+kind: EC2NodeClass
+metadata:
+  name: default
+spec:
+  role: {{ .Values.nodeRole }}
+  amiSelectorTerms:
+    - alias: {{ .Values.amiAlias }}
+  subnetSelectorTerms:
+    - tags:
+        karpenter.sh/discovery: {{ .Values.clusterName }}
+  # O security group do cluster vem com esta tag do próprio EKS; karpenter.sh/discovery não existe nele.
+  securityGroupSelectorTerms:
+    - tags:
+        aws:eks:cluster-name: {{ .Values.clusterName }}
+  kubelet:
+    maxPods: 110
+  # As tags obrigatórias: o provider do Terraform não alcança os nós que o Karpenter cria.
+  tags:
+    karpenter.sh/discovery: {{ .Values.clusterName }}
+    ManagedBy: karpenter
+    {{- range $k, $v := .Values.tags }}
+    {{ $k }}: {{ $v | quote }}
+    {{- end }}

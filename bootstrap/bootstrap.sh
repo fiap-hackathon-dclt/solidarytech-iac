@@ -146,35 +146,7 @@ aws iam attach-role-policy --role-name "$APPLY_ROLE" --policy-arn arn:aws:iam::a
 PLAN_ARN=$(aws iam get-role --role-name "$PLAN_ROLE" --query Role.Arn --output text)
 APPLY_ARN=$(aws iam get-role --role-name "$APPLY_ROLE" --query Role.Arn --output text)
 
-# ---------------------------------------------------------------- 6. token do GitHub
-step "Token do GitHub para o provider do Terraform"
-if [ -n "${GITHUB_TERRAFORM_TOKEN:-}" ]; then
-  aws ssm put-parameter --name "$TOKEN_PARAM" --type SecureString --key-id "$KMS_ARN" \
-    --value "$GITHUB_TERRAFORM_TOKEN" --overwrite >/dev/null
-  aws ssm add-tags-to-resource --resource-type Parameter --resource-id "$TOKEN_PARAM" --tags "${IAM_TAGS[@]}"
-  TOKEN_STATUS="gravado"
-elif aws ssm get-parameter --name "$TOKEN_PARAM" >/dev/null 2>&1; then
-  TOKEN_STATUS="já existia"
-else
-  TOKEN_STATUS="pendente"
-fi
-ok "$TOKEN_STATUS"
-
-# ---------------------------------------------------------------- 6b. senha do Argo CD
-step "Senha do admin do Argo CD, lida pela stage addons"
-if [ -n "${ARGOCD_ADMIN_PASSWORD:-}" ]; then
-  aws ssm put-parameter --name "$ARGOCD_PARAM" --type SecureString --key-id "$KMS_ARN" \
-    --value "$ARGOCD_ADMIN_PASSWORD" --overwrite >/dev/null
-  aws ssm add-tags-to-resource --resource-type Parameter --resource-id "$ARGOCD_PARAM" --tags "${IAM_TAGS[@]}"
-  ARGOCD_STATUS="gravada"
-elif aws ssm get-parameter --name "$ARGOCD_PARAM" >/dev/null 2>&1; then
-  ARGOCD_STATUS="já existia"
-else
-  ARGOCD_STATUS="pendente"
-fi
-ok "$ARGOCD_STATUS"
-
-# ---------------------------------------------------------------- 6c. deploy key do GitOps
+# ---------------------------------------------------------------- 6. deploy key do GitOps
 step "Deploy key do ${GITOPS_REPO}, usada pelo CD"
 KEY_ID=$(gh api "repos/${GITHUB_ORG}/${GITOPS_REPO}/keys" \
   --jq ".[] | select(.title == \"${DEPLOY_KEY_TITLE}\") | .id" | tr -d '\r')
@@ -210,6 +182,21 @@ set_var TF_STATE_KMS_KEY_ARN "$KMS_ARN"
 set_var AWS_IAC_PLAN_ROLE_ARN "$PLAN_ARN"
 set_var AWS_IAC_APPLY_ROLE_ARN "$APPLY_ARN"
 
+# ---------------------------------------------------------------- 7b. environment production
+# Guarda os segredos que uma pessoa digita (ADR 0040); só a main o declara.
+step "Environment production do ${IAC_REPO}"
+gh api -X PUT "repos/${GITHUB_ORG}/${IAC_REPO}/environments/production" --input - >/dev/null <<'JSON'
+{"wait_timer":0,"prevent_self_review":false,"reviewers":[],"deployment_branch_policy":{"protected_branches":false,"custom_branch_policies":true}}
+JSON
+gh api "repos/${GITHUB_ORG}/${IAC_REPO}/environments/production/deployment-branch-policies" \
+  --jq '.branch_policies[].name' | tr -d '\r' | grep -qx main \
+  || gh api -X POST "repos/${GITHUB_ORG}/${IAC_REPO}/environments/production/deployment-branch-policies" \
+       -f name=main -f type=branch >/dev/null
+ok "só a main, sem aprovação (ADR 0039)"
+
+# Só os metadados: o valor nunca é lido aqui.
+existe() { [ "$(aws ssm describe-parameters --parameter-filters "Key=Name,Values=$1" --query 'length(Parameters)' --output text)" = "1" ]; }
+
 # ---------------------------------------------------------------- 8. resumo
 LINE="=================================================================="
 printf '\n%s\n Bootstrap concluído: conta %s, região %s\n%s\n' "$LINE" "$MASKED" "$REGION" "$LINE"
@@ -223,41 +210,35 @@ cat <<EOF
             ${APPLY_ROLE}  <- push na main e environment production
             sub     ${SUB_PREFIX}:<contexto>
    github   5 variables em ${GITHUB_ORG}/${IAC_REPO}
+            environment production: só a main, sem aprovação
             deploy key ${DEPLOY_KEY_TITLE}, com escrita, em ${GITHUB_ORG}/${GITOPS_REPO}
 
  PRÓXIMOS PASSOS
 EOF
 
-if [ "$TOKEN_STATUS" = "pendente" ]; then
-  cat <<EOF
- 1. [PENDENTE] Token do GitHub para o provider do Terraform
-    a) Crie um token fine-grained em
-       https://github.com/settings/personal-access-tokens/new
-       Resource owner:  ${GITHUB_ORG}
-       Repositórios:    solidarytech-microservices, solidarytech-iac, solidarytech-gitops
-       Permissão:       Variables -> Read and write   (só esta)
-       Expiração:       até o fim do hackathon. Anote a data: o plan quebra quando ela vencer
-    b) Grave na AWS rodando o script de novo:
-       GITHUB_TERRAFORM_TOKEN=<token> ./bootstrap.sh
-EOF
-else
-  printf ' 1. [OK] Token do GitHub no SSM: %s\n' "$TOKEN_PARAM"
-fi
+printf ' 1. [OK] Deploy key do GitOps (%s), privada no SSM: %s\n' "$DEPLOY_KEY_STATUS" "$DEPLOY_KEY_PARAM"
 
-if [ "$ARGOCD_STATUS" = "pendente" ]; then
-  cat <<EOF
- 1b. [PENDENTE] Senha do admin do Argo CD (a stage addons falha sem ela)
-     ARGOCD_ADMIN_PASSWORD=<senha> ./bootstrap.sh
-EOF
+if existe "$TOKEN_PARAM" && existe "$ARGOCD_PARAM"; then
+  printf ' 2. [OK] Token do Terraform e senha do Argo CD no SSM, gravados pelo IaC — Foundation\n'
 else
-  printf ' 1b. [OK] Senha do Argo CD no SSM: %s\n' "$ARGOCD_PARAM"
+  cat <<EOF
+ 2. [PENDENTE] Segredos que você digita (ADR 0040). Em
+    https://github.com/${GITHUB_ORG}/${IAC_REPO}/settings/environments
+    environment production, cadastre os secrets:
+      TERRAFORM_GITHUB_TOKEN  token fine-grained, criado em
+                              https://github.com/settings/personal-access-tokens/new
+                              Resource owner:  ${GITHUB_ORG}
+                              Repositórios:    solidarytech-microservices, solidarytech-iac, solidarytech-gitops
+                              Permissão:       Variables -> Read and write   (só esta)
+                              Expiração:       anote a data: o plan quebra quando ela vencer
+      ARGOCD_ADMIN_PASSWORD   a senha do admin do Argo CD (a stage addons falha sem ela)
+    Depois: Actions -> IaC — Foundation -> Run workflow
+EOF
 fi
-
-printf ' 1c. [OK] Deploy key do GitOps (%s), privada no SSM: %s\n' "$DEPLOY_KEY_STATUS" "$DEPLOY_KEY_PARAM"
 
 cat <<EOF
 
- 2. Para rodar o Terraform da sua máquina, dentro de uma stage:
+ 3. Para rodar o Terraform da sua máquina, dentro de uma stage:
     terraform init \\
       -backend-config="bucket=${BUCKET}" \\
       -backend-config="region=${REGION}" \\
@@ -265,7 +246,6 @@ cat <<EOF
       -backend-config="use_lockfile=true" \\
       -backend-config="key=<stage>/terraform.tfstate"
 
- 3. A esteira do ${IAC_REPO} encontra tudo nas variables acima.
-    O environment "production" é criado quando a esteira for adaptada.
+ 4. A esteira do ${IAC_REPO} encontra tudo nas variables acima e no environment production.
 ${LINE}
 EOF

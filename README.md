@@ -70,7 +70,7 @@ kubectl port-forward svc/argocd-server -n argocd 8080:443
 aws ssm get-parameter --name /solidarytech/argocd/admin-password --with-decryption --query Parameter.Value --output text
 ```
 
-Abra <https://localhost:8080> e entre com o usuário `admin` e a senha do SSM. A senha fica fora de qualquer stage destruída, gravada pelo bootstrap (`ARGOCD_ADMIN_PASSWORD`).
+Abra <https://localhost:8080> e entre com o usuário `admin` e a senha do SSM. A senha fica fora de qualquer stage destruída: você a cadastra no environment `production` (`ARGOCD_ADMIN_PASSWORD`), e o `IaC — Foundation` a grava no SSM ([Segredos que você digita](#segredos-que-você-digita)).
 
 **Custo:** zero próprio enquanto tudo couber no node group fixo. O Karpenter só sobe nós spot extras se um pod não couber, até o teto de 16 vCPU.
 
@@ -80,9 +80,9 @@ Abra <https://localhost:8080> e entre com o usuário `admin` e a senha do SSM. A
 PR para a main ──▶ iac-plan.yml ──▶ terraform-plan (role solidarytech-iac-plan, só leitura)
                                       Validate ─┐
                                       Security ─┴─▶ Plan (foundation, infra, addons) ─▶ comentário no PR
-merge ─▶ iac-foundation.yml   só se o push tocar foundation/**         (vida longa)
+merge ─▶ iac-foundation.yml   secrets → foundation, no push em foundation/** ou pelo botão (vida longa)
 merge ─▶ iac-apply.yml        cadeia infra → addons, no push em infra/** ou addons/**, ou pelo botão
-botão ─▶ iac-destroy.yml      cadeia ao contrário: digitar DESTROY + aprovação do environment production
+botão ─▶ iac-destroy.yml      cadeia ao contrário: digitar DESTROY
 01:23 ─▶ iac-destroy.yml      todo dia, agendado, sem confirmação (e de novo às 02:47)
 ```
 
@@ -92,8 +92,8 @@ Os workflows vivem no [`reusable-workflows`](https://github.com/fiap-hackathon-d
 
 **Subir e derrubar o ambiente:**
 - **Subir:** Actions → `IaC — Apply (infra → addons)` → *Run workflow*.
-- **Derrubar:** Actions → `IaC — Destroy (addons → infra)` → digite `DESTROY` e aprove no environment `production`. Antes do destroy, o workflow limpa os nós do Karpenter e os load balancers.
-- **Destroy agendado:** todo dia às 01:23 e de novo às 02:47 (Brasília), sem confirmação nem aprovação, como rede de segurança de custo. Fora do minuto cheio e duas vezes, porque o GitHub pode descartar um agendado nos horários de pico ([desafio 0018](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/desafios/0018-destroy-agendado-nao-rodou.md)). Com o ambiente já derrubado, ele termina sem nada a fazer: um job confere antes se o cluster existe, e a `addons`, que lê o cluster na configuração dos providers, é pulada.
+- **Derrubar:** Actions → `IaC — Destroy (addons → infra)` → digite `DESTROY`. Sem aprovação ([ADR 0039](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0039-environment-production-sem-aprovacao.md)). Antes do destroy, o workflow limpa os nós do Karpenter e os load balancers.
+- **Destroy agendado:** todo dia às 01:23 e de novo às 02:47 (Brasília), sem confirmação, como rede de segurança de custo. **Hoje ele não dispara** ([desafio 0021](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/desafios/0021-agendado-nunca-disparou-neste-repositorio.md)): derrube o ambiente à mão ao fim do dia. Fora do minuto cheio e duas vezes, porque o GitHub pode descartar um agendado nos horários de pico ([desafio 0018](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/desafios/0018-destroy-agendado-nao-rodou.md)). Com o ambiente já derrubado, ele termina sem nada a fazer: um job confere antes se o cluster existe, e a `addons`, que lê o cluster na configuração dos providers, é pulada.
 - **O plan da `addons` não reprova o PR** (`required: false`): com o ambiente derrubado, não há cluster para ele ler.
 - O apply e o destroy da cadeia dividem o mesmo grupo de concorrência e nunca rodam juntos.
 - **Atenção:** com o ambiente derrubado, um merge que toque `infra/**` sobe tudo de novo.
@@ -124,6 +124,23 @@ O ruleset foi criado pelo `gh api` com o login de um administrador, porque o tok
 gh api repos/fiap-hackathon-dclt/solidarytech-iac/rulesets
 ```
 
+## Segredos que você digita
+
+Todo segredo que uma pessoa precisa digitar entra por um lugar só: os secrets do environment `production` deste repositório. O `IaC — Foundation` os grava na AWS, e quem consome lê de lá ([ADR 0040](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0040-segredo-digitado-entra-pelo-github.md)). Os que a máquina gera, como as senhas do RDS, nascem no Terraform e ninguém digita.
+
+| No GitHub (environment `production`) | Vai para | Quem lê |
+|---|---|---|
+| Secret `TERRAFORM_GITHUB_TOKEN` | SSM `/solidarytech/github/terraform-token` | O provider `github` da `foundation` |
+| Secret `ARGOCD_ADMIN_PASSWORD` | SSM `/solidarytech/argocd/admin-password` | A stage `addons` |
+| Secret `DATADOG_API_KEY` e variable `DATADOG_SITE` | Secrets Manager `solidarytech/datadog/account`, os dois juntos | O Collector, pelo External Secrets |
+
+**Para trocar um valor**, como a key de um trial novo do Datadog: atualize o secret em *Settings → Environments → production* e rode Actions → `IaC — Foundation` → *Run workflow*.
+
+- Secret vazio não apaga nada: o job avisa e mantém o valor atual
+- A key do Datadog é validada no site informado antes de ser gravada, então um par trocado para ali
+- O job do Datadog é separado do da `foundation`: o Datadog fora do ar não trava o apply
+- O nome de um secret não pode começar com `GITHUB_`: o GitHub recusa
+
 ## Tags obrigatórias
 
 O enunciado exige estas três tags em **todos** os recursos de nuvem:
@@ -139,7 +156,7 @@ A intenção é declará-las uma vez, no provider, para que cheguem a tudo o que
 ## Regras
 
 - **Nada no console.** Inclui o que costuma escapar: budgets, ativação de tags de custo no Billing, monitores do APM.
-- **Nenhuma chave estática.** A esteira assume uma role na AWS por OIDC. O GitHub guarda só *variables*, como ARNs e nomes de bucket, que não são segredo; os segredos ficam no SSM Parameter Store e a esteira os busca na hora, depois de assumir a role ([ADR 0025](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0025-variables-pelo-terraform-segredos-na-aws.md)).
+- **Nenhuma chave estática.** A esteira assume uma role na AWS por OIDC. Os identificadores, como ARNs e nomes de bucket, são *variables* gravadas pelo Terraform ([ADR 0025](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0025-variables-pelo-terraform-segredos-na-aws.md)). Os segredos ficam na AWS, e a esteira os busca na hora, depois de assumir a role. A única exceção são os segredos que uma pessoa digita, cadastrados no environment `production` e copiados para a AWS pela esteira ([ADR 0040](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0040-segredo-digitado-entra-pelo-github.md)).
 - **O ambiente é destruído quando não está em uso.** O crédito é limitado, então subir e derrubar tudo por esteira precisa ser rotina, não exceção.
 
 ## Estado

@@ -1,6 +1,8 @@
 # bootstrap
 
-O mínimo para o Terraform rodar pelo GitHub Actions, criado por um script bash rodado **uma vez, na máquina de quem administra a conta**. O Terraform não consegue criar o próprio backend nem a role que a esteira assume para rodá-lo; isso nasce aqui. Também nascem aqui os segredos que o Terraform não deve gerar, porque iriam em texto claro para o state: a senha do Argo CD e a deploy key do CD. A deploy key tem um motivo a mais: registrá-la exige a permissão *Administration* do repositório, que o token do Terraform não tem ([ADR 0025](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0025-variables-pelo-terraform-segredos-na-aws.md)).
+O mínimo para o Terraform rodar pelo GitHub Actions, criado por um script bash rodado **uma vez, na máquina de quem administra a conta**. O Terraform não consegue criar o próprio backend nem a role que a esteira assume para rodá-lo; isso nasce aqui. Também nasce aqui a deploy key do CD: registrá-la exige a permissão *Administration* do repositório, que o token do Terraform não tem ([ADR 0025](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0025-variables-pelo-terraform-segredos-na-aws.md)), e a chave privada não pode ir para o state.
+
+Os segredos que uma pessoa digita, como o token do Terraform e a senha do Argo CD, **não passam pelo script**: eles são cadastrados no environment `production` do GitHub, e o `IaC — Foundation` os grava na AWS ([ADR 0040](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0040-segredo-digitado-entra-pelo-github.md)).
 
 O porquê de ser um script, e não uma stage Terraform ou uma esteira, está na [ADR 0024](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0024-bootstrap-em-bash.md).
 
@@ -26,11 +28,10 @@ s3://solidarytech-iac-tfstate-<conta>  ← state, com KMS e lock nativo
 | Bucket `solidarytech-iac-tfstate-<conta>` | Versionado, KMS com bucket key, acesso público bloqueado, só TLS, versões antigas expiram em 90 dias |
 | Role `solidarytech-iac-plan` | `ReadOnlyAccess`, mais leitura do state, gravação **só do `.tflock`** e leitura do token. Assumível apenas em `pull_request` |
 | Role `solidarytech-iac-apply` | `AdministratorAccess`. Assumível apenas em push na `main` e no environment `production` |
-| Parâmetro SSM `/solidarytech/github/terraform-token` | O token que o provider `github` do Terraform usa. Gravado só quando informado |
-| Parâmetro SSM `/solidarytech/argocd/admin-password` | A senha fixa do `admin` do Argo CD, lida pela stage `addons`. Gravada só quando informada em `ARGOCD_ADMIN_PASSWORD` |
 | Parâmetro SSM `/solidarytech/github/gitops-deploy-key` | A chave privada da deploy key que o CD usa para gravar a tag no `solidarytech-gitops` ([ADR 0035](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0035-cd-automatico-com-deploy-key-no-ssm.md)). Gerada pelo script, nunca digitada |
 | Deploy key `solidarytech-cd` no `solidarytech-gitops` | A chave pública, com escrita só nesse repositório. Registrada com o login do `gh`: se a autorização do GitHub CLI for revogada na conta de quem rodou o script, o GitHub apaga a chave, e rodar o script de novo gera outra |
 | 5 variables no `solidarytech-iac` | `AWS_REGION`, `TF_STATE_BUCKET`, `TF_STATE_KMS_KEY_ARN`, `AWS_IAC_PLAN_ROLE_ARN`, `AWS_IAC_APPLY_ROLE_ARN` |
+| Environment `production` no `solidarytech-iac` | Só a `main` pode declará-lo, sem aprovação ([ADR 0039](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0039-environment-production-sem-aprovacao.md)). Guarda os segredos que uma pessoa digita |
 
 A condição `sub` das duas roles é exata e leva os IDs da org e do repositório: `repo:fiap-hackathon-dclt@<id>/solidarytech-iac@<id>:pull_request`. É o formato que o GitHub usa para repositórios criados depois de 15/07/2026. O script lê o prefixo pela API, sem número escrito no código, e para com erro se não conseguir ([desafio 0012](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/desafios/0012-sub-do-oidc-com-ids.md)):
 
@@ -51,19 +52,20 @@ cd bootstrap
 AWS_PROFILE=<perfil> ./bootstrap.sh
 ```
 
-Ao terminar, o script imprime o que existe e os **próximos passos**, com os valores já preenchidos. Na primeira execução, o passo pendente é o token do GitHub:
+Ao terminar, o script imprime o que existe e os **próximos passos**, com os valores já preenchidos. Na primeira execução, o passo pendente são os segredos que você digita, no environment `production` do `solidarytech-iac`, seguido de *Run workflow* no `IaC — Foundation`:
 
-```bash
-GITHUB_TERRAFORM_TOKEN=<token> AWS_PROFILE=<perfil> ./bootstrap.sh
-```
+| Secret | O que é |
+|---|---|
+| `TERRAFORM_GITHUB_TOKEN` | Um *fine-grained personal access token* da organização `fiap-hackathon-dclt`, nos repositórios `solidarytech-microservices`, `solidarytech-iac` e `solidarytech-gitops`, com **só** a permissão *Variables: Read and write*. Ele expira, e quando vencer o `plan` quebra: anote a data |
+| `ARGOCD_ADMIN_PASSWORD` | A senha do `admin` do Argo CD. A stage `addons` falha sem ela |
 
-O token é um *fine-grained personal access token* da organização `fiap-hackathon-dclt`, nos repositórios `solidarytech-microservices`, `solidarytech-iac` e `solidarytech-gitops`, com **só** a permissão *Variables: Read and write*. Ele expira, e quando vencer o `plan` quebra: anote a data.
+O nome não pode começar com `GITHUB_`: o GitHub recusa secrets com esse prefixo.
 
 A região padrão é `us-east-1`; outra região vai em `AWS_REGION`.
 
 ## Rodar de novo
 
-O script é idempotente. Só a criação é condicional; as configurações são reaplicadas a cada execução. Rodar de novo corrige o que alguém tiver mudado na mão, e é assim que o token entra.
+O script é idempotente. Só a criação é condicional; as configurações são reaplicadas a cada execução. Rodar de novo corrige o que alguém tiver mudado na mão.
 
 A deploy key só é gerada de novo quando falta uma das metades, a pública no GitHub ou a privada no SSM. Para trocá-la de propósito, por exemplo depois de um vazamento:
 

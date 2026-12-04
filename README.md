@@ -81,6 +81,7 @@ PR para a main ──▶ iac-plan.yml ──▶ terraform-plan (role solidarytec
                                       Validate ─┐
                                       Security ─┴─▶ Plan (foundation, infra, addons) ─▶ comentário no PR
 merge ─▶ iac-foundation.yml   secrets → foundation, no push em foundation/** ou pelo botão (vida longa)
+botão ─▶ iac-observability.yml secrets das ferramentas de observabilidade (a cada trial do Datadog)
 merge ─▶ iac-apply.yml        cadeia infra → addons, no push em infra/** ou addons/**, ou pelo botão
 botão ─▶ iac-destroy.yml      cadeia ao contrário: digitar DESTROY
 01:23 ─▶ iac-destroy.yml      todo dia, agendado, sem confirmação (e de novo às 02:47)
@@ -126,19 +127,21 @@ gh api repos/fiap-hackathon-dclt/solidarytech-iac/rulesets
 
 ## Segredos que você digita
 
-Todo segredo que uma pessoa precisa digitar entra por um lugar só: os secrets do environment `production` deste repositório. O `IaC — Foundation` os grava na AWS, e quem consome lê de lá ([ADR 0040](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0040-segredo-digitado-entra-pelo-github.md)). Os que a máquina gera, como as senhas do RDS, nascem no Terraform e ninguém digita.
+Todo segredo que uma pessoa precisa digitar entra por um lugar só: os secrets do environment `production` deste repositório. Um job `secrets` os grava na AWS, e quem consome lê de lá ([ADR 0040](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0040-segredo-digitado-entra-pelo-github.md)). Os que a máquina gera, como as senhas do RDS, nascem no Terraform e ninguém digita.
 
-| No GitHub (environment `production`) | Vai para | Quem lê |
-|---|---|---|
-| Secret `TERRAFORM_GITHUB_TOKEN` | SSM `/solidarytech/github/terraform-token` | O provider `github` da `foundation` |
-| Secret `ARGOCD_ADMIN_PASSWORD` | SSM `/solidarytech/argocd/admin-password` | A stage `addons` |
-| Secret `DATADOG_API_KEY` e variable `DATADOG_SITE` | Secrets Manager `solidarytech/datadog/account`, os dois juntos | O Collector, pelo External Secrets |
+A divisão é por tema: a plataforma AWS fica no `IaC — Foundation`; as ferramentas de observabilidade, cuja conta troca a cada trial, no `IaC — Observability` ([ADR 0041](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0041-workflow-proprio-para-a-observabilidade.md)).
 
-**Para trocar um valor**, como a key de um trial novo do Datadog: atualize o secret em *Settings → Environments → production* e rode Actions → `IaC — Foundation` → *Run workflow*.
+| No GitHub (environment `production`) | Vai para | Gravado por | Quem lê |
+|---|---|---|---|
+| Secret `TERRAFORM_GITHUB_TOKEN` | SSM `/solidarytech/github/terraform-token` | `IaC — Foundation` | O provider `github` da `foundation` |
+| Secret `ARGOCD_ADMIN_PASSWORD` | SSM `/solidarytech/argocd/admin-password` | `IaC — Foundation` | A stage `addons` |
+| Secret `DATADOG_API_KEY` e variable `DATADOG_SITE` | Secrets Manager `solidarytech/datadog/account`, os dois juntos | `IaC — Observability` | O Collector, pelo External Secrets |
+
+**Para trocar um valor:** atualize o secret em *Settings → Environments → production* e rode o workflow que o grava, em Actions → *Run workflow*. Num trial novo do Datadog, é o `IaC — Observability`.
 
 - Secret vazio não apaga nada: o job avisa e mantém o valor atual
 - A key do Datadog é validada no site informado antes de ser gravada, então um par trocado para ali
-- O job do Datadog é separado do da `foundation`: o Datadog fora do ar não trava o apply
+- O Datadog fora do ar não trava o apply da `foundation`: ele está em outro workflow
 - O nome de um secret não pode começar com `GITHUB_`: o GitHub recusa
 
 ## Tags obrigatórias

@@ -50,38 +50,6 @@ jobs:
           grava /solidarytech/github/terraform-token "$TERRAFORM_GITHUB_TOKEN"
           grava /solidarytech/argocd/admin-password "$ARGOCD_ADMIN_PASSWORD"
 
-  # Separado da foundation: o Datadog fora do ar não pode travar o apply.
-  datadog:
-    name: Conta do Datadog
-    runs-on: ubuntu-latest
-    environment: production
-    timeout-minutes: 5
-    steps:
-      - uses: aws-actions/configure-aws-credentials@v6
-        with:
-          role-to-assume: ${{ vars.AWS_IAC_APPLY_ROLE_ARN }}
-          aws-region: ${{ vars.AWS_REGION }}
-
-      - name: Valida e grava a conta
-        env:
-          DD_API_KEY: ${{ secrets.DATADOG_API_KEY }}
-          DD_SITE: ${{ vars.DATADOG_SITE || 'datadoghq.com' }}
-        run: |
-          set -euo pipefail
-          SECRET=solidarytech/datadog/account
-          if [ -z "$DD_API_KEY" ]; then echo "::notice::Datadog: sem key no GitHub, mantido como está"; exit 0; fi
-          # Key e site da mesma conta: um par trocado para aqui, antes de chegar ao cluster.
-          curl -sf -H "DD-API-KEY: $DD_API_KEY" "https://api.$DD_SITE/api/v1/validate" >/dev/null \
-            || { echo "::error::a key não é válida no site $DD_SITE"; exit 1; }
-          VALUE=$(jq -n --arg k "$DD_API_KEY" --arg s "$DD_SITE" '{DD_API_KEY: $k, DD_SITE: $s}')
-          if aws secretsmanager describe-secret --secret-id "$SECRET" >/dev/null 2>&1; then
-            aws secretsmanager put-secret-value --secret-id "$SECRET" --secret-string "$VALUE" >/dev/null
-          else
-            aws secretsmanager create-secret --name "$SECRET" --secret-string "$VALUE" \
-              --tags Key=Project,Value=SolidaryTech Key=Environment,Value=Production Key=CostCenter,Value=NGO-Core Key=ManagedBy,Value=iac-foundation >/dev/null
-          fi
-          echo "$SECRET: gravado ($DD_SITE)"
-
   # Sem destroy: a foundation sobrevive ao ciclo de sobe e derruba do ambiente.
   foundation:
     needs: secrets

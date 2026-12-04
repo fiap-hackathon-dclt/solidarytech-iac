@@ -32,6 +32,23 @@ jobs:
           role-to-assume: ${{ vars.AWS_IAC_APPLY_ROLE_ARN }}
           aws-region: ${{ vars.AWS_REGION }}
 
+      # Antes do Datadog: uma key inválida encerra o job e não pode segurar esta senha.
+      - name: Senha do Grafana
+        env:
+          GRAFANA_ADMIN_PASSWORD: ${{ secrets.GRAFANA_ADMIN_PASSWORD }}
+        run: |
+          set -euo pipefail
+          SECRET=solidarytech/grafana/admin
+          if [ -z "$GRAFANA_ADMIN_PASSWORD" ]; then echo "::notice::Grafana: sem senha no GitHub, mantida como está"; exit 0; fi
+          VALUE=$(jq -n --arg p "$GRAFANA_ADMIN_PASSWORD" '{user: "admin", password: $p}')
+          if aws secretsmanager describe-secret --secret-id "$SECRET" >/dev/null 2>&1; then
+            aws secretsmanager put-secret-value --secret-id "$SECRET" --secret-string "$VALUE" >/dev/null
+          else
+            aws secretsmanager create-secret --name "$SECRET" --secret-string "$VALUE" \
+              --tags Key=Project,Value=SolidaryTech Key=Environment,Value=Production Key=CostCenter,Value=NGO-Core Key=ManagedBy,Value=iac-observability >/dev/null
+          fi
+          echo "$SECRET: gravado"
+
       - name: Conta do Datadog
         env:
           DD_API_KEY: ${{ secrets.DATADOG_API_KEY }}

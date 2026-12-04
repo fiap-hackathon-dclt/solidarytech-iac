@@ -64,8 +64,7 @@ jobs:
           fi
 
   # O eks-cleanup fica no primeiro da cadeia: remove o que os controllers criaram fora do state.
-  # Aprovação do environment só no disparo manual: de madrugada não há quem aprove.
-  # A ordem da expressão importa: '' é falso, e "agendado && '' || 'production'" daria 'production'.
+  # O environment registra a mudança em produção; sem aprovação, também no agendado (ADR 0042).
   addons:
     needs: cluster
     if: needs.cluster.outputs.existe == 'true'
@@ -75,7 +74,7 @@ jobs:
       state-bucket-prefix: solidarytech-iac-tfstate
       state-kms-key-arn: ${{ vars.TF_STATE_KMS_KEY_ARN }}
       aws-region: ${{ vars.AWS_REGION }}
-      environment: ${{ github.event_name == 'workflow_dispatch' && 'production' || '' }}
+      environment: production
       eks-cleanup: true
       eks-cluster-ssm-parameter: /solidarytech/iac/cluster-name
     secrets:
@@ -91,6 +90,6 @@ jobs:
       state-bucket-prefix: solidarytech-iac-tfstate
       state-kms-key-arn: ${{ vars.TF_STATE_KMS_KEY_ARN }}
       aws-region: ${{ vars.AWS_REGION }}
-      environment: ${{ github.event_name == 'workflow_dispatch' && 'production' || '' }}
+      environment: production
     secrets:
       aws-oidc-role-arn: ${{ vars.AWS_IAC_APPLY_ROLE_ARN }}

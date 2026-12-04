@@ -29,6 +29,7 @@ jobs:
       state-bucket-prefix: solidarytech-iac-tfstate
       state-kms-key-arn: ${{ vars.TF_STATE_KMS_KEY_ARN }}
       aws-region: ${{ vars.AWS_REGION }}
+      environment: production
       summary-extra: |
         #### Acessar o cluster
 
@@ -53,6 +54,7 @@ jobs:
       state-bucket-prefix: solidarytech-iac-tfstate
       state-kms-key-arn: ${{ vars.TF_STATE_KMS_KEY_ARN }}
       aws-region: ${{ vars.AWS_REGION }}
+      environment: production
       summary-extra: |
         #### Acessar o Argo CD
 

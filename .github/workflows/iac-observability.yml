@@ -1,0 +1,53 @@
+name: IaC — Observability
+
+# As contas das ferramentas de observabilidade, que trocam a cada trial.
+# Por botão: é assim que a key de uma conta nova chega à AWS (ADR 0041).
+on:
+  push:
+    branches: [main]
+    paths:
+      - "observability/**"
+      - ".github/workflows/iac-observability.yml"
+  workflow_dispatch:
+
+permissions:
+  id-token: write
+  contents: read
+
+concurrency:
+  group: iac-observability
+  cancel-in-progress: false
+
+jobs:
+  # Copia para a AWS o que uma pessoa digitou no environment production (ADR 0040).
+  # O Terraform dos monitores e SLOs entra depois dele, na frente de SRE.
+  secrets:
+    name: Secrets
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 5
+    steps:
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ vars.AWS_IAC_APPLY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+
+      - name: Conta do Datadog
+        env:
+          DD_API_KEY: ${{ secrets.DATADOG_API_KEY }}
+          DD_SITE: ${{ vars.DATADOG_SITE || 'datadoghq.com' }}
+        run: |
+          set -euo pipefail
+          SECRET=solidarytech/datadog/account
+          if [ -z "$DD_API_KEY" ]; then echo "::notice::Datadog: sem key no GitHub, mantido como está"; exit 0; fi
+          # Key e site da mesma conta: um par trocado para aqui, antes de chegar ao cluster.
+          curl -sf -H "DD-API-KEY: $DD_API_KEY" "https://api.$DD_SITE/api/v1/validate" >/dev/null \
+            || { echo "::error::a key não é válida no site $DD_SITE"; exit 1; }
+          VALUE=$(jq -n --arg k "$DD_API_KEY" --arg s "$DD_SITE" '{DD_API_KEY: $k, DD_SITE: $s}')
+          if aws secretsmanager describe-secret --secret-id "$SECRET" >/dev/null 2>&1; then
+            aws secretsmanager put-secret-value --secret-id "$SECRET" --secret-string "$VALUE" >/dev/null
+          else
+            aws secretsmanager create-secret --name "$SECRET" --secret-string "$VALUE" \
+              --tags Key=Project,Value=SolidaryTech Key=Environment,Value=Production Key=CostCenter,Value=NGO-Core Key=ManagedBy,Value=iac-observability >/dev/null
+          fi
+          echo "$SECRET: gravado ($DD_SITE)"

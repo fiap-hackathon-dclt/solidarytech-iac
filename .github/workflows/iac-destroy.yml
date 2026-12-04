@@ -27,25 +27,38 @@ jobs:
   guard:
     name: Confirmar
     runs-on: ubuntu-latest
+    outputs:
+      segue: ${{ steps.confirma.outputs.segue }}
     steps:
-      - env:
+      - id: confirma
+        env:
           EVENT: ${{ github.event_name }}
           CONFIRM: ${{ inputs.confirm }}
         run: |
           if [ "$EVENT" = "schedule" ]; then
-            echo "Disparo agendado: confirmação dispensada."
+            # O GitHub chega a atrasar o agendado em horas (desafio 0021): fora da madrugada, não derruba.
+            HORA=$(TZ=America/Sao_Paulo date +%H)
+            if [ "$HORA" -lt 7 ]; then
+              echo "Disparo agendado às ${HORA}h em Brasília: segue sem confirmação."
+              echo "segue=true" >> "$GITHUB_OUTPUT"
+            else
+              echo "::notice::O agendado chegou às ${HORA}h em Brasília, fora da madrugada: o ambiente fica de pé."
+              echo "segue=false" >> "$GITHUB_OUTPUT"
+            fi
             exit 0
           fi
           if [ "$CONFIRM" != "DESTROY" ]; then
             echo "Abortado: o texto precisa ser exatamente DESTROY."
             exit 1
           fi
+          echo "segue=true" >> "$GITHUB_OUTPUT"
 
   # A addons lê o cluster na configuração dos providers: sem cluster, o destroy dela falharia.
   # Com o ambiente já derrubado, como no agendado de toda noite, ela é pulada.
   cluster:
     name: Cluster existe?
     needs: guard
+    if: needs.guard.outputs.segue == 'true'
     runs-on: ubuntu-latest
     outputs:
       existe: ${{ steps.check.outputs.existe }}

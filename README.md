@@ -146,6 +146,7 @@ A divisão é por tema: a plataforma AWS fica no `IaC — Foundation`; as ferram
 | Secret `TERRAFORM_GITHUB_TOKEN` | SSM `/solidarytech/github/terraform-token` | `IaC — Foundation` | O provider `github` da `foundation` |
 | Secret `ARGOCD_ADMIN_PASSWORD` | SSM `/solidarytech/argocd/admin-password` | `IaC — Foundation` | A stage `addons` |
 | Secret `DATADOG_API_KEY` e variable `DATADOG_SITE` | Secrets Manager `solidarytech/datadog/account`, os dois juntos | `IaC — Observability` | O Collector, pelo External Secrets |
+| Secret `GRAFANA_ADMIN_PASSWORD` | Secrets Manager `solidarytech/grafana/admin`, com o usuário `admin` | `IaC — Observability` | O Grafana, pelo External Secrets |
 
 **Para trocar um valor:** atualize o secret em *Settings → Environments → production* e rode o workflow que o grava, em Actions → *Run workflow*. Num trial novo do Datadog, é o `IaC — Observability`.
 

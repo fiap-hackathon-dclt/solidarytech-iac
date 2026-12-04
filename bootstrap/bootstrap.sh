@@ -183,7 +183,7 @@ set_var AWS_IAC_PLAN_ROLE_ARN "$PLAN_ARN"
 set_var AWS_IAC_APPLY_ROLE_ARN "$APPLY_ARN"
 
 # ---------------------------------------------------------------- 7b. environment production
-# Guarda os segredos que uma pessoa digita (ADR 0040); só a main o declara.
+# Declarado por todo job que muda produção e guarda os segredos digitados (ADRs 0040 e 0042); só a main o usa.
 step "Environment production do ${IAC_REPO}"
 gh api -X PUT "repos/${GITHUB_ORG}/${IAC_REPO}/environments/production" --input - >/dev/null <<'JSON'
 {"wait_timer":0,"prevent_self_review":false,"reviewers":[],"deployment_branch_policy":{"protected_branches":false,"custom_branch_policies":true}}

@@ -59,5 +59,6 @@ jobs:
       state-bucket-prefix: solidarytech-iac-tfstate
       state-kms-key-arn: ${{ vars.TF_STATE_KMS_KEY_ARN }}
       aws-region: ${{ vars.AWS_REGION }}
+      environment: production
     secrets:
       aws-oidc-role-arn: ${{ vars.AWS_IAC_APPLY_ROLE_ARN }}

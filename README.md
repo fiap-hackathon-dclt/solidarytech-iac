@@ -101,6 +101,16 @@ Os workflows vivem no [`reusable-workflows`](https://github.com/fiap-hackathon-d
 
 O Trivy e o Checkov avaliam também o código dos módulos baixados, com os valores desta stage: a biblioteca não tem esteira própria ([desafio 0015](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/desafios/0015-codigo-dos-modulos-sem-scan.md)). O [`.checkov.yaml`](.checkov.yaml) só ganha exceção com o achado na mão e a justificativa escrita ao lado. A primeira foi a `CKV_TF_1`, que pede módulo por hash de commit: os módulos vêm por tag, e as tags do `terraform-aws-modules` são protegidas por ruleset contra mudança.
 
+### Environment `production`
+
+Todo job que **muda produção** declara o environment `production`: o apply da `infra`, da `addons` e da `foundation`, o destroy, manual ou agendado, e os jobs `secrets` ([ADR 0042](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0042-environment-production-e-o-que-muda-producao.md)). Com isso:
+
+- **A aba *Deployments* do repositório é o histórico das mudanças em produção:** cada apply e cada destroy, com quem disparou, quando, o commit e o link da execução
+- **Os secrets do environment só são lidos a partir da `main`:** a regra de branch barra o job de qualquer outra branch
+- **Uma trava nova**, como um tempo de espera antes do destroy ou um aprovador, entra no environment, sem mexer nos workflows. Hoje não há nenhuma ([ADR 0039](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0039-environment-production-sem-aprovacao.md))
+
+O plan dos PRs não declara o environment: ele só lê. O CD dos microsserviços também não, porque a role de CI aceita só a `main` sem environment.
+
 ### Ruleset da `main`
 
 O ruleset `protection-main` exige PR e os sete checks do plan verdes, com a branch atualizada:

@@ -4,20 +4,18 @@ resource "aws_route53_zone" "project" {
   comment = "SolidaryTech: delegada a partir do vitaolabs.com.br na Hostinger"
 }
 
-# Curinga: api., grafana. e argocd. usam o mesmo certificado.
-resource "aws_acm_certificate" "wildcard" {
-  domain_name       = "*.${var.domain}"
-  validation_method = "DNS"
+# Um certificado por host, sem curinga: um host novo não recria os que o ALB já usa (desafio 0033).
+resource "aws_acm_certificate" "host" {
+  for_each = var.hosts
 
-  lifecycle {
-    create_before_destroy = true
-  }
+  domain_name       = "${each.key}.${var.domain}"
+  validation_method = "DNS"
 }
 
 # Sem aws_acm_certificate_validation: o apply não espera a delegação; a AWS valida sozinha em até 72 h.
 resource "aws_route53_record" "cert_validation" {
   for_each = {
-    for o in aws_acm_certificate.wildcard.domain_validation_options : o.domain_name => o
+    for host, cert in aws_acm_certificate.host : host => one(cert.domain_validation_options)
   }
 
   zone_id = aws_route53_zone.project.zone_id

@@ -61,3 +61,9 @@ variable "domain" {
   type        = string
   default     = "solidarytech.vitaolabs.com.br"
 }
+
+variable "hosts" {
+  description = "Hosts expostos sob o domínio, um certificado para cada (ADR 0051)."
+  type        = set(string)
+  default     = ["api", "grafana", "argocd"]
+}

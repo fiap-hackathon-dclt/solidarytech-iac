@@ -29,6 +29,8 @@ skip-check:
   - CKV_AWS_136
   # Desafio 0016: versão exata, mudada só por PR; com a automática, uma minor da AWS quebraria o apply seguinte.
   - CKV_AWS_226
+  # ADR 0051: sem DNSSEC na zona-mãe da Hostinger não há cadeia de confiança, e um erro de assinatura derrubaria a resolução.
+  - CKV2_AWS_38
 
   # ── Falso positivo ──────────────────────────────────────────────────────────
   # O Checkov 3.3.9 não conhece o EKS 1.37, versão padrão da AWS, com suporte até 11/2027.
@@ -49,6 +51,8 @@ skip-check:
   - CKV_AWS_338
   # Flow Logs da VPC.
   - CKV2_AWS_11
+  # Route 53: log das consultas DNS da zona do projeto.
+  - CKV2_AWS_39
   # Bucket de relatórios: log de acesso exigiria outro bucket; não é dado crítico para replicar.
   - CKV_AWS_18
   - CKV_AWS_144

@@ -10,6 +10,10 @@ resource "aws_acm_certificate" "host" {
 
   domain_name       = "${each.key}.${var.domain}"
   validation_method = "DNS"
+
+  lifecycle {
+    create_before_destroy = true
+  }
 }
 
 # Sem aws_acm_certificate_validation: o apply não espera a delegação; a AWS valida sozinha em até 72 h.

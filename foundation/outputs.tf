@@ -12,3 +12,8 @@ output "ci_role_arn" {
   description = "Role da esteira dos microsserviços, publicada como variable AWS_ROLE_ARN no GitHub."
   value       = aws_iam_role.ci.arn
 }
+
+output "dns_name_servers" {
+  description = "Servidores de nome da zona: viram 4 registros NS do nome solidarytech na Hostinger."
+  value       = aws_route53_zone.project.name_servers
+}

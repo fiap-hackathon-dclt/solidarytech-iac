@@ -55,3 +55,9 @@ variable "gitops_deploy_key_parameter" {
   type        = string
   default     = "/solidarytech/github/gitops-deploy-key"
 }
+
+variable "domain" {
+  description = "Subdomínio do projeto, delegado a partir do vitaolabs.com.br (ADR 0051)."
+  type        = string
+  default     = "solidarytech.vitaolabs.com.br"
+}

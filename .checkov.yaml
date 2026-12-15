@@ -29,7 +29,7 @@ skip-check:
   - CKV_AWS_136
   # Desafio 0016: versão exata, mudada só por PR; com a automática, uma minor da AWS quebraria o apply seguinte.
   - CKV_AWS_226
-  # ADR 0051: sem DNSSEC na zona-mãe da Hostinger não há cadeia de confiança, e um erro de assinatura derrubaria a resolução.
+  # ADR 0051 e 0052: sem DNSSEC no vitaolabs.com.br não há cadeia de confiança, e um erro de assinatura derrubaria a resolução.
   - CKV2_AWS_38
 
   # ── Falso positivo ──────────────────────────────────────────────────────────

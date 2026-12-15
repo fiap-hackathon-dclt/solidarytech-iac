@@ -155,6 +155,16 @@ A divisão é por tema: a plataforma AWS fica no `IaC — Foundation`; as ferram
 - O Datadog fora do ar não trava o apply da `foundation`: ele está em outro workflow
 - O nome de um secret não pode começar com `GITHUB_`: o GitHub recusa
 
+## Liberar o seu IP
+
+A API, o Grafana e o Argo CD só respondem a IPs liberados ([ADR 0053](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0053-allowlist-em-prefix-list-liberada-por-script.md)). Antes de testar, rode na sua máquina:
+
+```bash
+AWS_PROFILE=<seu-perfil> scripts/liberar-ip.sh <seu-nome>
+```
+
+O script descobre o seu IP público, mostra o que vai mudar na AWS e, depois da sua confirmação, acrescenta o IP à prefix list `solidarytech-allowlist`. A liberação vale na hora e dura até o próximo destroy, que esvazia a lista. Você precisa do AWS CLI v2, do `curl` e de uma credencial nesta conta da AWS. A ajuda completa está em `scripts/liberar-ip.sh --help`.
+
 ## Tags obrigatórias
 
 O enunciado exige estas três tags em **todos** os recursos de nuvem:

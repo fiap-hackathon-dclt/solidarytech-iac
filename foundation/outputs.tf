@@ -14,6 +14,11 @@ output "ci_role_arn" {
 }
 
 output "dns_name_servers" {
-  description = "Servidores de nome da zona: viram 4 registros NS do nome solidarytech na Hostinger."
+  description = "Servidores de nome da zona: viram 4 registros NS do nome solidarytech na Cloudflare."
   value       = aws_route53_zone.project.name_servers
+}
+
+output "allowlist_prefix_list_id" {
+  description = "Prefix list da allowlist: o ID vai no values do chart base do gitops (ADR 0053)."
+  value       = aws_ec2_managed_prefix_list.allowlist.id
 }

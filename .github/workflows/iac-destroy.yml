@@ -106,3 +106,34 @@ jobs:
       environment: production
     secrets:
       aws-oidc-role-arn: ${{ vars.AWS_IAC_APPLY_ROLE_ARN }}
+
+  # Esvazia a allowlist mesmo se o destroy falhar (ADR 0053). O repositório é público: o log não mostra IPs.
+  allowlist:
+    name: Esvaziar a allowlist
+    needs: [guard, infra]
+    if: ${{ !cancelled() && needs.guard.outputs.segue == 'true' }}
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ vars.AWS_IAC_APPLY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+      - run: |
+          id=$(aws ec2 describe-managed-prefix-lists --filters Name=prefix-list-name,Values=solidarytech-allowlist \
+            --query 'PrefixLists[0].PrefixListId' --output text)
+          if [ "$id" = "None" ]; then
+            echo "A allowlist não existe: nada a limpar."
+            exit 0
+          fi
+          versao=$(aws ec2 describe-managed-prefix-lists --prefix-list-ids "$id" --query 'PrefixLists[0].Version' --output text)
+          read -ra cidrs <<< "$(aws ec2 get-managed-prefix-list-entries --prefix-list-id "$id" --query 'Entries[].Cidr' --output text)"
+          if [ "${#cidrs[@]}" -eq 0 ]; then
+            echo "A allowlist já está vazia."
+            exit 0
+          fi
+          # Se a AWS citar algum IP num erro, ele sai mascarado no log.
+          for c in "${cidrs[@]}"; do echo "::add-mask::$c"; done
+          aws ec2 modify-managed-prefix-list --prefix-list-id "$id" --current-version "$versao" \
+            --remove-entries "${cidrs[@]/#/Cidr=}" > /dev/null
+          echo "${#cidrs[@]} entradas removidas."

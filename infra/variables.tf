@@ -19,7 +19,7 @@ variable "vpc_cidr" {
 }
 
 variable "public_subnet_cidrs" {
-  description = "Subnets públicas, uma por AZ. Só abrigam o NAT."
+  description = "Subnets públicas, uma por AZ. Abrigam o NAT e o ALB da exposição."
   type        = list(string)
   default     = ["10.10.0.0/24", "10.10.1.0/24"]
 }
@@ -95,6 +95,14 @@ variable "reports_retention_days" {
   description = "Dias até apagar os relatórios dos scanners."
   type        = number
   default     = 30
+}
+
+# ── Exposição ─────────────────────────────────────────────────────────────────
+
+variable "domain" {
+  description = "Zona do projeto, criada no foundation. Os hosts expostos ficam abaixo dela."
+  type        = string
+  default     = "solidarytech.vitaolabs.com.br"
 }
 
 # ── Pods ──────────────────────────────────────────────────────────────────────

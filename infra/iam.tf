@@ -40,7 +40,7 @@ locals {
 }
 
 module "irsa_service" {
-  source   = "github.com/fiap-hackathon-dclt/terraform-aws-modules//iam-irsa?ref=v1.2.0"
+  source   = "github.com/fiap-hackathon-dclt/terraform-aws-modules//iam-irsa?ref=v1.3.0"
   for_each = local.service_policies
 
   name              = "role-eks-${var.project}-${each.key}"
@@ -68,7 +68,7 @@ data "aws_iam_policy_document" "keda" {
 }
 
 module "irsa_keda" {
-  source = "github.com/fiap-hackathon-dclt/terraform-aws-modules//iam-irsa?ref=v1.2.0"
+  source = "github.com/fiap-hackathon-dclt/terraform-aws-modules//iam-irsa?ref=v1.3.0"
 
   name              = "role-eks-${var.project}-keda"
   oidc_provider_arn = module.eks.oidc_provider_arn
@@ -102,7 +102,7 @@ data "aws_iam_policy_document" "external_secrets" {
 }
 
 module "irsa_external_secrets" {
-  source = "github.com/fiap-hackathon-dclt/terraform-aws-modules//iam-irsa?ref=v1.2.0"
+  source = "github.com/fiap-hackathon-dclt/terraform-aws-modules//iam-irsa?ref=v1.3.0"
 
   name              = "role-eks-${var.project}-external-secrets"
   oidc_provider_arn = module.eks.oidc_provider_arn
@@ -115,6 +115,48 @@ module "irsa_external_secrets" {
 
   create_ssm_parameter = true
   ssm_parameter_name   = "${local.ssm_prefix}/irsa/external-secrets-role-arn"
+}
+
+# Policy oficial da v3.8.0 do controller, mantida no módulo (desafio 0035).
+module "lb_controller" {
+  source = "github.com/fiap-hackathon-dclt/terraform-aws-modules//eks-aws-lb-controller?ref=v1.3.0"
+
+  cluster_name      = module.eks.cluster_name
+  oidc_provider_arn = module.eks.oidc_provider_arn
+  oidc_provider_url = module.eks.oidc_provider_url
+  vpc_id            = module.vpc.vpc_id
+  role_name         = "role-eks-${var.project}-aws-lb-controller"
+}
+
+# O external-dns só escreve na zona do projeto; listar zonas não aceita recurso específico.
+data "aws_iam_policy_document" "external_dns" {
+  statement {
+    sid       = "RegistrosDaZonaDoProjeto"
+    actions   = ["route53:ChangeResourceRecordSets", "route53:ListResourceRecordSets", "route53:ListTagsForResources"]
+    resources = [data.aws_route53_zone.project.arn]
+  }
+
+  statement {
+    sid       = "DescobreAZona"
+    actions   = ["route53:ListHostedZones"]
+    resources = ["*"]
+  }
+}
+
+module "irsa_external_dns" {
+  source = "github.com/fiap-hackathon-dclt/terraform-aws-modules//iam-irsa?ref=v1.3.0"
+
+  name              = "role-eks-${var.project}-external-dns"
+  oidc_provider_arn = module.eks.oidc_provider_arn
+  oidc_provider_url = module.eks.oidc_provider_url
+
+  namespace        = "external-dns"
+  service_accounts = ["external-dns"]
+
+  inline_policies = { route53 = data.aws_iam_policy_document.external_dns.json }
+
+  create_ssm_parameter = true
+  ssm_parameter_name   = "${local.ssm_prefix}/irsa/external-dns-role-arn"
 }
 
 # ── Esteira ───────────────────────────────────────────────────────────────────

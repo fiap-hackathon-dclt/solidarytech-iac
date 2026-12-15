@@ -1,5 +1,5 @@
 module "vpc" {
-  source = "github.com/fiap-hackathon-dclt/terraform-aws-modules//vpc?ref=v1.2.0"
+  source = "github.com/fiap-hackathon-dclt/terraform-aws-modules//vpc?ref=v1.3.0"
 
   name       = var.project
   cidr_block = var.vpc_cidr
@@ -11,8 +11,14 @@ module "vpc" {
   enable_nat_gateway = true
   single_nat_gateway = true
 
-  # A subnet pública só abriga o NAT, que tem IP elástico próprio; nada ali precisa de IP público automático.
+  # A subnet pública abriga o NAT e o ALB da exposição (ADR 0051); os dois têm IP público próprio.
   map_public_ip_on_launch = false
+
+  # O LB Controller procura nesta tag onde criar o ALB público.
+  public_subnet_tags = {
+    "kubernetes.io/role/elb"                      = "1"
+    "kubernetes.io/cluster/${local.cluster_name}" = "shared"
+  }
 
   private_subnet_tags = {
     "kubernetes.io/role/internal-elb"             = "1"

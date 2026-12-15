@@ -31,6 +31,8 @@ EOF
 
 passo() { printf '[%s/4] %s... ' "$1" "$2"; }
 falha() { printf 'erro\n\n%s\n' "$1" >&2; exit 1; }
+# No Git Bash do Windows, o AWS CLI termina as linhas com \r, que quebra comparações e contas.
+aws_texto() { aws "$@" --output text | tr -d '\r'; }
 
 nome=""
 confirmado=false
@@ -53,7 +55,7 @@ echo
 passo 1 "Conferindo o AWS CLI, o curl e a sua credencial"
 command -v aws >/dev/null || falha "O AWS CLI não foi encontrado. Instale a versão 2: https://aws.amazon.com/cli/"
 command -v curl >/dev/null || falha "O curl não foi encontrado."
-conta="$(aws sts get-caller-identity --region "$REGIAO" --query Account --output text 2>/dev/null)" \
+conta="$(aws_texto sts get-caller-identity --region "$REGIAO" --query Account 2>/dev/null)" \
   || falha "Não há credencial válida da AWS. Use AWS_PROFILE=<perfil> ou rode 'aws configure'."
 echo "ok (perfil ${AWS_PROFILE:-padrão}, conta $conta)"
 
@@ -65,17 +67,17 @@ ip="$(curl -fsS --max-time 10 https://checkip.amazonaws.com | tr -d '[:space:]')
 echo "$ip"
 
 ler_lista() {
-  read -r versao maximo < <(aws ec2 describe-managed-prefix-lists --region "$REGIAO" \
-    --prefix-list-ids "$id" --query 'PrefixLists[0].[Version,MaxEntries]' --output text)
-  entradas="$(aws ec2 get-managed-prefix-list-entries --region "$REGIAO" \
-    --prefix-list-id "$id" --query 'Entries[].Cidr' --output text | tr '\t' '\n')"
+  read -r versao maximo < <(aws_texto ec2 describe-managed-prefix-lists --region "$REGIAO" \
+    --prefix-list-ids "$id" --query 'PrefixLists[0].[Version,MaxEntries]')
+  entradas="$(aws_texto ec2 get-managed-prefix-list-entries --region "$REGIAO" \
+    --prefix-list-id "$id" --query 'Entries[].Cidr' | tr '\t' '\n')"
   total="$(grep -c / <<<"$entradas" || true)"
 }
 
 passo 3 "Procurando a allowlist $LISTA"
-id="$(aws ec2 describe-managed-prefix-lists --region "$REGIAO" \
+id="$(aws_texto ec2 describe-managed-prefix-lists --region "$REGIAO" \
   --filters "Name=prefix-list-name,Values=$LISTA" \
-  --query 'PrefixLists[0].PrefixListId' --output text)"
+  --query 'PrefixLists[0].PrefixListId')"
 [[ "$id" == pl-* ]] || falha "A allowlist não existe na região $REGIAO. Ela é criada pelo stage foundation."
 ler_lista
 echo "$id ($total de $maximo entradas em uso)"

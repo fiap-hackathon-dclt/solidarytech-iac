@@ -48,6 +48,18 @@ variable "karpenter_chart_version" {
   default     = "1.15.3"
 }
 
+variable "aws_lb_controller_chart_version" {
+  description = "Chart do AWS Load Balancer Controller. A partir da v3, a versão do chart é a do controller; a policy da role acompanha a 3.8.0 (desafio 0035)."
+  type        = string
+  default     = "3.8.0"
+}
+
+variable "external_dns_chart_version" {
+  description = "Chart do external-dns (app 0.24.0)."
+  type        = string
+  default     = "1.24.0"
+}
+
 # ── GitOps ────────────────────────────────────────────────────────────────────
 
 variable "gitops_repo_url" {

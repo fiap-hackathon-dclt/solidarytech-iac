@@ -1,7 +1,7 @@
-# Zona só do subdomínio do projeto; a Hostinger delega para ela com 4 registros NS (ADR 0051).
+# Zona só do subdomínio do projeto; a Cloudflare delega para ela com 4 registros NS (ADR 0052).
 resource "aws_route53_zone" "project" {
   name    = var.domain
-  comment = "SolidaryTech: delegada a partir do vitaolabs.com.br na Hostinger"
+  comment = "SolidaryTech: delegada a partir do vitaolabs.com.br na Cloudflare"
 }
 
 # Um certificado por host, sem curinga: um host novo não recria os que o ALB já usa (desafio 0033).

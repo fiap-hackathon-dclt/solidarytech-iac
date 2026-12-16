@@ -41,12 +41,14 @@ Cada stage é um diretório com state próprio, separado pelo ciclo de vida dos 
 
 | Arquivo | O que cria |
 |---|---|
-| `network.tf` | VPC `10.10.0.0/16` em 2 AZs: subnets públicas /24, só para o NAT, e privadas /20. **Um NAT só** |
-| `cluster.tf` | EKS 1.37 com endpoint público e privado, node group fixo de 2× t3.large on-demand (até 3), admins por access entry, e a parte AWS do Karpenter. **Sem AWS Load Balancer Controller**: nada é exposto, o acesso é por port-forward |
+| `network.tf` | VPC `10.10.0.0/16` em 2 AZs: subnets públicas /24, só para o NAT e o ALB, e privadas /20. **Um NAT só** |
+| `cluster.tf` | EKS 1.37 com endpoint público e privado, node group fixo de 2× t3.large on-demand (até 3), admins por access entry, e a parte AWS do Karpenter |
+| `dns.tf` | Só a leitura da zona `solidarytech.vitaolabs.com.br`, criada no `foundation`, para a policy do external-dns e os identificadores do SSM ([ADR 0051](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0051-exposicao-com-dominio-e-allowlist.md)) |
+| `allowlist.tf` | A entrada do IP do NAT na allowlist do `foundation`, para o gerador de tráfego chamar a API pela URL pública ([ADRs 0054](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0054-trafego-sintetico-com-k6-no-fargate.md) e [0055](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0055-trafego-sintetico-com-k6-num-pod-no-cluster.md)). O IP do NAT aparece no log da esteira pelo ID da entrada, exceção aceita ([desafio 0037](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/desafios/0037-id-da-entrada-vaza-o-ip-do-nat.md)) |
 | `data.tf` | PostgreSQL 18 numa instância `db.t4g.micro` por serviço (`ngo`, `donation`); as tabelas DynamoDB `SolidaryTechVolunteers` e `SolidaryTechAnalytics` (TTL em `expira_em`); a fila `solidarytech-donations` com DLQ após 5 tentativas |
 | `reports.tf` | O bucket de relatórios dos scanners, pelo módulo `s3`, avisando a fila `solidarytech-scan-reports` (ADR 0019) |
 | `secrets.tf` | As senhas dos bancos, geradas aqui e guardadas no Secrets Manager com a `DATABASE_URL` pronta, numa chave KMS própria |
-| `iam.tf` | Uma role IRSA por serviço, só com as chamadas que o código faz; as roles do KEDA e do External Secrets; e a leitura dos segredos pela role de plan |
+| `iam.tf` | Uma role IRSA por serviço, só com as chamadas que o código faz; as roles do KEDA, do External Secrets, do AWS Load Balancer Controller e do external-dns (esta só na zona do projeto); e a leitura dos segredos pela role de plan |
 | `ssm.tf` | Os identificadores em `/solidarytech/iac/`, lidos pela stage `addons` e pelo GitOps |
 
 **Custo ligada:** cerca de US$ 0,35/h, medido na API de preços da AWS (EKS US$ 0,10, NAT US$ 0,045, nós US$ 0,166, bancos US$ 0,032).
@@ -165,6 +167,8 @@ AWS_PROFILE=<seu-perfil> scripts/liberar-ip.sh <seu-nome>
 ```
 
 O script descobre o seu IP público, mostra o que vai mudar na AWS e, depois da sua confirmação, acrescenta o IP à prefix list `solidarytech-allowlist`. A liberação vale na hora e dura até o próximo destroy, que esvazia a lista. Você precisa do AWS CLI v2, do `curl` e de uma credencial nesta conta da AWS. A ajuda completa está em `scripts/liberar-ip.sh --help`.
+
+A lista também tem uma entrada que ninguém precisa gravar: a do IP do NAT, `infra: NAT do trafego sintetico`. O `infra` a grava no apply, para o gerador de tráfego do gitops, e a remove no destroy. Ela ocupa 1 das 20 vagas.
 
 ## Tags obrigatórias
 

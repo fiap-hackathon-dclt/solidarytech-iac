@@ -57,20 +57,21 @@ A base da plataforma, instalada por Terraform (`helm_release`), porque precisa d
 
 | Arquivo | O que instala |
 |---|---|
-| `argocd.tf` | Argo CD, com a senha fixa do `admin` lida do SSM, e a *root application* apontando para `applications/` no `solidarytech-gitops` (app of apps) |
+| `argocd.tf` | Argo CD, com a senha fixa do `admin` lida do SSM, exposto no ALB compartilhado, e a *root application* apontando para `applications/` no `solidarytech-gitops` (app of apps) |
+| `exposure.tf` | AWS Load Balancer Controller e external-dns, com as roles IRSA da `infra` ([ADR 0051](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0051-exposicao-com-dominio-e-allowlist.md)) |
 | `platform.tf` | metrics-server; External Secrets com o `ClusterSecretStore` `aws-secrets-manager`; KEDA com a role IRSA da `infra` |
 | `karpenter.tf` | Karpenter 1.15.3 no node group fixo, e o `NodePool` e o `EC2NodeClass`: **só spot**, famílias t/m/c, até **16 vCPU** somados, com as tags obrigatórias nos nós |
 | `charts/` | Os dois charts locais: o `ClusterSecretStore` (API `external-secrets.io/v1`) e o `NodePool` com o `EC2NodeClass` |
 
-**Acessar o Argo CD:** nada é exposto, o acesso é por túnel.
+**Acessar o Argo CD:** depois de [liberar o seu IP](#liberar-o-seu-ip), abra <https://argocd.solidarytech.vitaolabs.com.br>, no mesmo ALB da API. O CLI usa `argocd login argocd.solidarytech.vitaolabs.com.br --grpc-web`. Sem liberar o IP, o túnel continua funcionando, agora em HTTP, porque o TLS termina no ALB:
 
 ```bash
 aws eks update-kubeconfig --name eks-solidarytech --region us-east-1
-kubectl port-forward svc/argocd-server -n argocd 8080:443
+kubectl port-forward svc/argocd-server -n argocd 8080:80   # depois abra http://localhost:8080
 aws ssm get-parameter --name /solidarytech/argocd/admin-password --with-decryption --query Parameter.Value --output text
 ```
 
-Abra <https://localhost:8080> e entre com o usuário `admin` e a senha do SSM. A senha fica fora de qualquer stage destruída: você a cadastra no environment `production` (`ARGOCD_ADMIN_PASSWORD`), e o `IaC — Foundation` a grava no SSM ([Segredos que você digita](#segredos-que-você-digita)).
+Entre com o usuário `admin` e a senha do SSM. A senha fica fora de qualquer stage destruída: você a cadastra no environment `production` (`ARGOCD_ADMIN_PASSWORD`), e o `IaC — Foundation` a grava no SSM ([Segredos que você digita](#segredos-que-você-digita)).
 
 **Custo:** zero próprio enquanto tudo couber no node group fixo. O Karpenter só sobe nós spot extras se um pod não couber, até o teto de 16 vCPU.
 

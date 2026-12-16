@@ -3,6 +3,11 @@ data "aws_ssm_parameter" "argocd_admin_password" {
   name = "/${var.project}/argocd/admin-password"
 }
 
+# A allowlist nasce no foundation (ADR 0053); aqui só o ID, achado pelo nome.
+data "aws_ec2_managed_prefix_list" "allowlist" {
+  name = "${var.project}-allowlist"
+}
+
 # O bcrypt sorteia um salt a cada chamada; guardado aqui, o hash só muda quando a senha muda.
 resource "terraform_data" "argocd_admin_bcrypt" {
   input            = bcrypt(data.aws_ssm_parameter.argocd_admin_password.value)
@@ -25,10 +30,32 @@ resource "helm_release" "argocd" {
   timeout = 900
 
   values = [yamlencode({
+    # Os links do Argo CD e o host do Ingress saem daqui.
+    global = { domain = "argocd.${local.infra["dns-domain"]}" }
+
     configs = {
+      # O ALB termina o TLS; atrás dele, o Argo CD fala HTTP (ADR 0051, E7).
+      params = { "server.insecure" = true }
       secret = {
         # Data fixa: com ela variando, o Argo CD derrubaria as sessões a cada apply.
         argocdServerAdminPasswordMtime = "2026-01-01T00:00:00Z"
+      }
+    }
+
+    server = {
+      ingress = {
+        enabled          = true
+        ingressClassName = "alb"
+        annotations = {
+          "alb.ingress.kubernetes.io/group.name"                  = "solidarytech"
+          "alb.ingress.kubernetes.io/group.order"                 = "50"
+          "alb.ingress.kubernetes.io/scheme"                      = "internet-facing"
+          "alb.ingress.kubernetes.io/target-type"                 = "ip"
+          "alb.ingress.kubernetes.io/listen-ports"                = "[{\"HTTP\": 80}, {\"HTTPS\": 443}]"
+          "alb.ingress.kubernetes.io/ssl-redirect"                = "443"
+          "alb.ingress.kubernetes.io/security-group-prefix-lists" = data.aws_ec2_managed_prefix_list.allowlist.id
+          "alb.ingress.kubernetes.io/healthcheck-path"            = "/healthz"
+        }
       }
     }
   })]
@@ -37,6 +64,9 @@ resource "helm_release" "argocd" {
     name  = "configs.secret.argocdServerAdminPassword"
     value = terraform_data.argocd_admin_bcrypt.output
   }]
+
+  # O Ingress passa pelo webhook do LB Controller: sem ele pronto, o apply da manhã falharia.
+  depends_on = [helm_release.aws_lb_controller]
 }
 
 # App of apps: tudo o que estiver em applications/ no repositório GitOps entra no cluster.

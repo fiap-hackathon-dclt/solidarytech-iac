@@ -164,10 +164,12 @@ data "aws_s3_bucket" "thanos" {
   bucket = "${var.project}-thanos-${local.account_id}"
 }
 
-# Cada peça do Thanos só com o que faz no bucket: o sidecar grava, o Store Gateway lê, o Compactor também apaga.
+# Cada peça do Thanos só com o que faz no bucket: o sidecar e o Receive gravam, o Store Gateway lê, o Compactor também apaga.
+# O sidecar sai quando o Prometheus passar ao remote_write (ADR 0057).
 locals {
   thanos_s3 = {
     sidecar       = { service_account = "kube-prometheus-stack-prometheus", actions = ["s3:GetObject", "s3:PutObject"] }
+    receive       = { service_account = "thanos-receive-ingestor", actions = ["s3:GetObject", "s3:PutObject"] }
     store-gateway = { service_account = "thanos-store-gateway", actions = ["s3:GetObject"] }
     compact       = { service_account = "thanos-compact", actions = ["s3:GetObject", "s3:PutObject", "s3:DeleteObject"] }
   }

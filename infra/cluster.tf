@@ -14,8 +14,8 @@ module "eks" {
   enable_irsa    = true
   create_kms_key = true
 
-  # Nada pede volume persistente ainda; volta se o DefectDojo precisar de disco para o banco.
-  enable_ebs_csi_driver = false
+  # O disco do Thanos Receive (ADR 0057): o módulo instala o add-on com a role IRSA dele.
+  enable_ebs_csi_driver = true
 
   bootstrap_cluster_creator_admin_permissions = true
 

@@ -159,6 +159,53 @@ module "irsa_external_dns" {
   ssm_parameter_name   = "${local.ssm_prefix}/irsa/external-dns-role-arn"
 }
 
+# O bucket nasce no foundation (ADR 0056); aqui só é lido pelo nome.
+data "aws_s3_bucket" "thanos" {
+  bucket = "${var.project}-thanos-${local.account_id}"
+}
+
+# Cada peça do Thanos só com o que faz no bucket: o sidecar grava, o Store Gateway lê, o Compactor também apaga.
+locals {
+  thanos_s3 = {
+    sidecar       = { service_account = "kube-prometheus-stack-prometheus", actions = ["s3:GetObject", "s3:PutObject"] }
+    store-gateway = { service_account = "thanos-store-gateway", actions = ["s3:GetObject"] }
+    compact       = { service_account = "thanos-compact", actions = ["s3:GetObject", "s3:PutObject", "s3:DeleteObject"] }
+  }
+}
+
+data "aws_iam_policy_document" "thanos" {
+  for_each = local.thanos_s3
+
+  statement {
+    sid       = "ListaOBucket"
+    actions   = ["s3:ListBucket"]
+    resources = [data.aws_s3_bucket.thanos.arn]
+  }
+
+  statement {
+    sid       = "ObjetosDoBucket"
+    actions   = each.value.actions
+    resources = ["${data.aws_s3_bucket.thanos.arn}/*"]
+  }
+}
+
+module "irsa_thanos" {
+  source   = "github.com/fiap-hackathon-dclt/terraform-aws-modules//iam-irsa?ref=v1.3.0"
+  for_each = local.thanos_s3
+
+  name              = "role-eks-${var.project}-thanos-${each.key}"
+  oidc_provider_arn = module.eks.oidc_provider_arn
+  oidc_provider_url = module.eks.oidc_provider_url
+
+  namespace        = "observability"
+  service_accounts = [each.value.service_account]
+
+  inline_policies = { s3 = data.aws_iam_policy_document.thanos[each.key].json }
+
+  create_ssm_parameter = true
+  ssm_parameter_name   = "${local.ssm_prefix}/irsa/thanos-${each.key}-role-arn"
+}
+
 # ── Esteira ───────────────────────────────────────────────────────────────────
 
 # O plan relê o valor dos segredos que esta stage criou. A senha já está no state, que essa role lê.

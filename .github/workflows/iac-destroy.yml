@@ -137,3 +137,28 @@ jobs:
           aws ec2 modify-managed-prefix-list --prefix-list-id "$id" --current-version "$versao" \
             --remove-entries "${cidrs[@]/#/Cidr=}" > /dev/null
           echo "${#cidrs[@]} entradas removidas."
+
+  # Discos que o driver EBS CSI criou e sobraram (ADR 0057): o PVC devia levá-los junto.
+  ebs-orfaos:
+    name: Apagar discos órfãos do EBS CSI
+    needs: [guard, infra]
+    if: ${{ !cancelled() && needs.guard.outputs.segue == 'true' }}
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ vars.AWS_IAC_APPLY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+      - run: |
+          read -ra vols <<< "$(aws ec2 describe-volumes \
+            --filters Name=tag:ebs.csi.aws.com/cluster-name,Values=eks-solidarytech Name=status,Values=available \
+            --query 'Volumes[].VolumeId' --output text)"
+          if [ "${#vols[@]}" -eq 0 ]; then
+            echo "Nenhum disco órfão: o PVC levou o disco junto."
+            exit 0
+          fi
+          for v in "${vols[@]}"; do
+            aws ec2 delete-volume --volume-id "$v"
+            echo "Disco órfão apagado: $v"
+          done

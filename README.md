@@ -151,13 +151,13 @@ A divisão é por tema: a plataforma AWS fica no `IaC — Foundation`; as ferram
 |---|---|---|---|
 | Secret `TERRAFORM_GITHUB_TOKEN` | SSM `/solidarytech/github/terraform-token` | `IaC — Foundation` | O provider `github` da `foundation` |
 | Secret `ARGOCD_ADMIN_PASSWORD` | SSM `/solidarytech/argocd/admin-password` | `IaC — Foundation` | A stage `addons` |
-| Secret `DATADOG_API_KEY` e variable `DATADOG_SITE` | Secrets Manager `solidarytech/datadog/account`, os dois juntos | `IaC — Observability` | O Collector, pelo External Secrets |
+| Secrets `DATADOG_API_KEY` e `DATADOG_APP_KEY`, e variable `DATADOG_SITE` | Secrets Manager `solidarytech/datadog/account`, os três juntos | `IaC — Observability` | O Collector, pelo External Secrets, sem a Application key |
 | Secret `GRAFANA_ADMIN_PASSWORD` | Secrets Manager `solidarytech/grafana/admin`, com o usuário `admin` | `IaC — Observability` | O Grafana, pelo External Secrets |
 
 **Para trocar um valor:** atualize o secret em *Settings → Environments → production* e rode o workflow que o grava, em Actions → *Run workflow*. Num trial novo do Datadog, é o `IaC — Observability`.
 
 - Secret vazio não apaga nada: o job avisa e mantém o valor atual
-- A key do Datadog é validada no site informado antes de ser gravada, então um par trocado para ali
+- As duas keys do Datadog são validadas no site informado antes de serem gravadas: se uma não passa, a conta na AWS fica como está
 - O Datadog fora do ar não trava o apply da `foundation`: ele está em outro workflow
 - O nome de um secret não pode começar com `GITHUB_`: o GitHub recusa
 

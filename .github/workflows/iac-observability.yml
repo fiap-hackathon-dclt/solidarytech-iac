@@ -52,15 +52,18 @@ jobs:
       - name: Conta do Datadog
         env:
           DD_API_KEY: ${{ secrets.DATADOG_API_KEY }}
+          DD_APP_KEY: ${{ secrets.DATADOG_APP_KEY }}
           DD_SITE: ${{ vars.DATADOG_SITE || 'datadoghq.com' }}
         run: |
           set -euo pipefail
           SECRET=solidarytech/datadog/account
-          if [ -z "$DD_API_KEY" ]; then echo "::notice::Datadog: sem key no GitHub, mantido como está"; exit 0; fi
-          # Key e site da mesma conta: um par trocado para aqui, antes de chegar ao cluster.
+          if [ -z "$DD_API_KEY" ] || [ -z "$DD_APP_KEY" ]; then echo "::notice::Datadog: falta uma das keys no GitHub, mantido como está"; exit 0; fi
+          # Key errada para aqui, antes de chegar ao cluster e ao Terraform.
           curl -sf -H "DD-API-KEY: $DD_API_KEY" "https://api.$DD_SITE/api/v1/validate" >/dev/null \
-            || { echo "::error::a key não é válida no site $DD_SITE"; exit 1; }
-          VALUE=$(jq -n --arg k "$DD_API_KEY" --arg s "$DD_SITE" '{DD_API_KEY: $k, DD_SITE: $s}')
+            || { echo "::error::a API key não é válida no site $DD_SITE"; exit 1; }
+          curl -sf -H "DD-API-KEY: $DD_API_KEY" -H "DD-APPLICATION-KEY: $DD_APP_KEY" "https://api.$DD_SITE/api/v2/validate_keys" >/dev/null \
+            || { echo "::error::a Application key não é válida com esta API key"; exit 1; }
+          VALUE=$(jq -n --arg k "$DD_API_KEY" --arg a "$DD_APP_KEY" --arg s "$DD_SITE" '{DD_API_KEY: $k, DD_APP_KEY: $a, DD_SITE: $s}')
           if aws secretsmanager describe-secret --secret-id "$SECRET" >/dev/null 2>&1; then
             aws secretsmanager put-secret-value --secret-id "$SECRET" --secret-string "$VALUE" >/dev/null
           else

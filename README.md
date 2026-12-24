@@ -27,6 +27,7 @@ Cada stage é um diretório com state próprio, separado pelo ciclo de vida dos 
 | [`foundation/`](foundation/) | `solidarytech/foundation.tfstate` | Vida longa: **nunca é destruída**. As imagens no ECR e a role de CI sobrevivem ao ciclo de sobe e derruba do ambiente |
 | [`infra/`](infra/) | `solidarytech/infra.tfstate` | **Sobe e desce**: destruída quando o ambiente não está em uso. Os dados dos bancos não sobrevivem ao destroy |
 | [`addons/`](addons/) | `solidarytech/addons.tfstate` | **Sobe e desce junto com a `infra`**: aplicada logo depois dela, e destruída antes |
+| [`datadog/`](datadog/) | `solidarytech/datadog.tfstate` | **Sobe e desce com o ambiente**: aplicada por último e destruída primeiro. Uma mudança só nela é aplicada pelo `IaC — Observability`, sem rodar o resto |
 
 ### `foundation`
 
@@ -58,7 +59,7 @@ Cada stage é um diretório com state próprio, separado pelo ciclo de vida dos 
 
 ### `addons`
 
-A base da plataforma, instalada por Terraform (`helm_release`), porque precisa dos ARNs e dos nomes que a `infra` exporta no SSM. O resto, como os serviços, o Datadog e o DefectDojo, entra pelo Argo CD.
+A base da plataforma, instalada por Terraform (`helm_release`), porque precisa dos ARNs e dos nomes que a `infra` exporta no SSM. O resto, como os serviços, a observabilidade e o DefectDojo, entra pelo Argo CD.
 
 | Arquivo | O que instala |
 |---|---|
@@ -80,36 +81,50 @@ Entre com o usuário `admin` e a senha do SSM. A senha fica fora de qualquer sta
 
 **Custo:** zero próprio enquanto tudo couber no node group fixo. O Karpenter só sobe nós spot extras se um pod não couber, até o teto de 16 vCPU.
 
+### `datadog`
+
+O que existe dentro do Datadog, como código. Nada é feito à mão na interface, então uma conta nova se remonta sozinha ([ADR 0044](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0044-conta-do-datadog-trocavel.md)).
+
+| Arquivo | O que faz |
+|---|---|
+| `monitors.tf` | O monitor de queda total: avisa quando o cluster passa 10 minutos sem mandar métricas ([ADRs 0065](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0065-stage-datadog-e-monitor-de-queda-total.md) e [0072](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0072-monitor-de-queda-total-avisa-pela-falta-de-dados.md)) |
+| `providers.tf` | Lê a conta no Secrets Manager com `ephemeral`: as keys não vão para o state nem para o plan ([ADR 0069](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0069-terraform-do-datadog-le-as-keys-da-aws.md)) |
+
+**Mudar um monitor:** abra o PR com o ambiente ligado. O plan lê a conta e valida a consulta no Datadog, e isso só funciona enquanto a `infra` existe ([ADR 0071](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0071-plan-do-datadog-com-a-permissao-que-ja-existe.md)).
+
 ## Esteira
 
 ```
 PR para a main ──▶ iac-plan.yml ──▶ terraform-plan (role solidarytech-iac-plan, só leitura)
                                       Validate ─┐
-                                      Security ─┴─▶ Plan (foundation, infra, addons) ─▶ comentário no PR
+                                      Security ─┴─▶ Plan (foundation, infra, addons, datadog) ─▶ comentário no PR
 merge ─▶ iac-foundation.yml   secrets → foundation, no push em foundation/** ou pelo botão (vida longa)
-botão ─▶ iac-observability.yml secrets das ferramentas de observabilidade (a cada trial do Datadog)
-merge ─▶ iac-apply.yml        cadeia infra → addons, no push em infra/** ou addons/**, ou pelo botão
+merge ─▶ iac-observability.yml secrets → datadog, no push em datadog/** ou pelo botão (a cada trial do Datadog)
+merge ─▶ iac-apply.yml        cadeia infra → addons → datadog, no push em infra/** ou addons/**, ou pelo botão
 botão ─▶ iac-destroy.yml      cadeia ao contrário: digitar DESTROY
 01:23 ─▶ iac-destroy.yml      todo dia, agendado, sem confirmação (e de novo às 02:47); só derruba até as 06:59
 ```
 
-É o desenho do ToggleMaster: um workflow por **ciclo de vida**, e não por stage. A cadeia que sobe e desce junta (`infra`, e depois a `addons`) fica num workflow só, encadeada com `needs:`. A `foundation`, que nunca é destruída, fica num workflow próprio, como o `iac-bootstrap.yml` de lá. O filtro de caminho do GitHub vale para o workflow inteiro: no mesmo workflow, um merge só na `foundation` recriaria a cadeia derrubada.
+É o desenho do ToggleMaster: um workflow por **ciclo de vida**, e não por stage. A cadeia que sobe e desce junta (`infra`, `addons` e `datadog`) fica num workflow só, encadeada com `needs:`. A `foundation`, que nunca é destruída, fica num workflow próprio, como o `iac-bootstrap.yml` de lá. O filtro de caminho do GitHub vale para o workflow inteiro: no mesmo workflow, um merge só na `foundation` recriaria a cadeia derrubada.
+
+A `datadog` é a única stage aplicada por dois workflows ([ADR 0070](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0070-stage-datadog-no-apply-e-no-observability.md)): pelo `IaC — Apply`, quando o ambiente sobe, e pelo `IaC — Observability`, quando um monitor muda ou a conta troca.
 
 Os workflows vivem no [`reusable-workflows`](https://github.com/fiap-hackathon-dclt/reusable-workflows); aqui ficam só gatilho, concorrência e parâmetros. **Não há gate de aprovação no apply**: o gate é o PR. Quem aprova o merge já leu o plano.
 
 **Subir e derrubar o ambiente:**
-- **Subir:** Actions → `IaC — Apply (infra → addons)` → *Run workflow*.
-- **Derrubar:** Actions → `IaC — Destroy (addons → infra)` → digite `DESTROY`. Sem aprovação ([ADR 0039](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0039-environment-production-sem-aprovacao.md)). Antes do destroy, o workflow apaga as Applications do Argo CD, os nós do Karpenter e os load balancers. Apagar as Applications desliga o Thanos Receive com calma: ele fecha e envia ao S3 o bloco aberto, e o PVC sai junto com o disco ([ADR 0057](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0057-thanos-receive-com-disco-e-desligamento-antes-do-destroy.md)). Depois do destroy, dois jobs limpam o que sobra fora do Terraform: um esvazia a allowlist, e o outro apaga os discos que o driver EBS CSI criou e que ficaram soltos (tag `ebs.csi.aws.com/cluster-name`, só os desanexados). O log deste último diz "Nenhum disco órfão" quando o caminho normal funcionou.
+- **Subir:** Actions → `IaC — Apply (infra → addons → datadog)` → *Run workflow*.
+- **Derrubar:** Actions → `IaC — Destroy (datadog → addons → infra)` → digite `DESTROY`. Sem aprovação ([ADR 0039](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0039-environment-production-sem-aprovacao.md)). Antes do destroy, o workflow apaga as Applications do Argo CD, os nós do Karpenter e os load balancers. Apagar as Applications desliga o Thanos Receive com calma: ele fecha e envia ao S3 o bloco aberto, e o PVC sai junto com o disco ([ADR 0057](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0057-thanos-receive-com-disco-e-desligamento-antes-do-destroy.md)). Depois do destroy, dois jobs limpam o que sobra fora do Terraform: um esvazia a allowlist, e o outro apaga os discos que o driver EBS CSI criou e que ficaram soltos (tag `ebs.csi.aws.com/cluster-name`, só os desanexados). O log deste último diz "Nenhum disco órfão" quando o caminho normal funcionou.
 - **Destroy agendado:** todo dia às 01:23 e de novo às 02:47 (Brasília), sem confirmação, como rede de segurança de custo. **O GitHub atrasa o agendado em horas, ou não o entrega** ([desafio 0021](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/desafios/0021-agendado-nunca-disparou-neste-repositorio.md)): em 04/12 ele chegou às 10:54 e derrubou o ambiente em uso. Por isso, **o agendado só derruba se chegar entre 00:00 e 06:59 em Brasília**; fora disso, termina com um aviso e o ambiente fica de pé ([ADR 0043](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0043-destroy-agendado-so-de-madrugada.md)). Como ele pode não chegar, derrube o ambiente à mão ao fim do dia. Fora do minuto cheio e duas vezes, porque o GitHub pode descartar um agendado nos horários de pico ([desafio 0018](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/desafios/0018-destroy-agendado-nao-rodou.md)). Com o ambiente já derrubado, ele termina sem nada a fazer: um job confere antes se o cluster existe, e a `addons`, que lê o cluster na configuração dos providers, é pulada.
-- **O plan da `addons` não reprova o PR** (`required: false`): com o ambiente derrubado, não há cluster para ele ler.
-- O apply e o destroy da cadeia dividem o mesmo grupo de concorrência e nunca rodam juntos.
+- **Se só a `datadog` falhar no destroy,** a AWS é destruída do mesmo jeito, mas o monitor sobra e a execução termina em vermelho. Quando o Datadog responder, rode o Destroy de novo pelo botão.
+- **Os plans da `addons` e da `datadog` não reprovam o PR** (`required: false`): com o ambiente derrubado, não há cluster para ler nem permissão para ler a conta do Datadog.
+- O apply e o destroy da cadeia dividem o mesmo grupo de concorrência e nunca rodam juntos. O job `datadog` tem uma fila própria, `iac-datadog`, dividida entre o Apply, o Observability e o Destroy.
 - **Atenção:** com o ambiente derrubado, um merge que toque `infra/**` sobe tudo de novo.
 
 O Trivy e o Checkov avaliam também o código dos módulos baixados, com os valores desta stage: a biblioteca não tem esteira própria ([desafio 0015](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/desafios/0015-codigo-dos-modulos-sem-scan.md)). O [`.checkov.yaml`](.checkov.yaml) só ganha exceção com o achado na mão e a justificativa escrita ao lado. A primeira foi a `CKV_TF_1`, que pede módulo por hash de commit: os módulos vêm por tag, e as tags do `terraform-aws-modules` são protegidas por ruleset contra mudança.
 
 ### Environment `production`
 
-Todo job que **muda produção** declara o environment `production`: o apply da `infra`, da `addons` e da `foundation`, o destroy, manual ou agendado, e os jobs `secrets` ([ADR 0042](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0042-environment-production-e-o-que-muda-producao.md)). Com isso:
+Todo job que **muda produção** declara o environment `production`: o apply de cada stage, o destroy, manual ou agendado, e os jobs `secrets` ([ADR 0042](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0042-environment-production-e-o-que-muda-producao.md)). Com isso:
 
 - **A aba *Deployments* do repositório é o histórico das mudanças em produção:** cada apply e cada destroy, com quem disparou, quando, o commit e o link da execução
 - **Os secrets do environment só são lidos a partir da `main`:** a regra de branch barra o job de qualquer outra branch
@@ -119,21 +134,23 @@ O plan dos PRs não declara o environment: ele só lê. O CD dos microsserviços
 
 ### Ruleset da `main`
 
-O ruleset `protection-main` exige PR e os sete checks do plan verdes, com a branch atualizada:
+O ruleset `protection-main` exige PR e os nove checks do plan verdes, com a branch atualizada:
 
 ```
 iac / Validate (foundation)
 iac / Validate (infra)
 iac / Validate (addons)
+iac / Validate (datadog)
 iac / Security
 iac / Plan (foundation)
 iac / Plan (infra)
 iac / Plan (addons)
+iac / Plan (datadog)
 ```
 
-O `Plan (addons)` fica verde mesmo quando o plan falha por falta de cluster: o passo tem `continue-on-error`, e o resumo marca ⚠️.
+O `Plan (addons)` e o `Plan (datadog)` ficam verdes mesmo quando o plan falha com o ambiente derrubado: o passo tem `continue-on-error`, e o resumo marca ⚠️.
 
-**Renomear o job `iac` do `iac-plan.yml` trava o merge de todos os PRs**, esperando checks que ninguém mais reporta. Uma stage nova no plan também precisa entrar na lista.
+**Renomear o job `iac` do `iac-plan.yml` trava o merge de todos os PRs**, esperando checks que ninguém mais reporta. Uma stage nova no plan também precisa entrar na lista, mas só depois do merge dela: antes, os outros PRs esperariam por checks que ainda não existem.
 
 O ruleset foi criado pelo `gh api` com o login de um administrador, porque o token do Terraform não tem a permissão *Administration* ([ADR 0025](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0025-variables-pelo-terraform-segredos-na-aws.md)). Para conferir:
 
@@ -151,14 +168,14 @@ A divisão é por tema: a plataforma AWS fica no `IaC — Foundation`; as ferram
 |---|---|---|---|
 | Secret `TERRAFORM_GITHUB_TOKEN` | SSM `/solidarytech/github/terraform-token` | `IaC — Foundation` | O provider `github` da `foundation` |
 | Secret `ARGOCD_ADMIN_PASSWORD` | SSM `/solidarytech/argocd/admin-password` | `IaC — Foundation` | A stage `addons` |
-| Secrets `DATADOG_API_KEY` e `DATADOG_APP_KEY`, e variable `DATADOG_SITE` | Secrets Manager `solidarytech/datadog/account`, os três juntos | `IaC — Observability` | O Collector, pelo External Secrets, sem a Application key |
+| Secrets `DATADOG_API_KEY` e `DATADOG_APP_KEY`, e variable `DATADOG_SITE` | Secrets Manager `solidarytech/datadog/account`, os três juntos | `IaC — Observability` | O Collector, pelo External Secrets, sem a Application key; e a stage `datadog`, com as duas |
 | Secret `GRAFANA_ADMIN_PASSWORD` | Secrets Manager `solidarytech/grafana/admin`, com o usuário `admin` | `IaC — Observability` | O Grafana, pelo External Secrets |
 
-**Para trocar um valor:** atualize o secret em *Settings → Environments → production* e rode o workflow que o grava, em Actions → *Run workflow*. Num trial novo do Datadog, é o `IaC — Observability`.
+**Para trocar um valor:** atualize o secret em *Settings → Environments → production* e rode o workflow que o grava, em Actions → *Run workflow*. Num trial novo do Datadog, é o `IaC — Observability`, com o ambiente desligado: assim, o destroy já apagou os monitores da conta antiga ([ADR 0070](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0070-stage-datadog-no-apply-e-no-observability.md)).
 
 - Secret vazio não apaga nada: o job avisa e mantém o valor atual
 - As duas keys do Datadog são validadas no site informado antes de serem gravadas: se uma não passa, a conta na AWS fica como está
-- O Datadog fora do ar não trava o apply da `foundation`: ele está em outro workflow
+- O Datadog fora do ar não trava o apply da `foundation`, que está em outro workflow, nem segura o ambiente: a `datadog` é a última da cadeia
 - O nome de um secret não pode começar com `GITHUB_`: o GitHub recusa
 
 ## Liberar o seu IP
@@ -193,4 +210,4 @@ A intenção é declará-las uma vez, no provider, para que cheguem a tudo o que
 
 ## Estado
 
-Bootstrap aplicado em 30/11/2026. Stage `foundation` e esteira de IaC escritas em 01/12/2026 ([ADR 0027](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0027-esteira-de-iac-e-stage-foundation.md)), com a `foundation` aplicada no mesmo dia. Stage `infra` escrita em 01/12/2026.
+Bootstrap aplicado em 30/11/2026. Stage `foundation` e esteira de IaC escritas em 01/12/2026 ([ADR 0027](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0027-esteira-de-iac-e-stage-foundation.md)), com a `foundation` aplicada no mesmo dia. Stage `infra` escrita em 01/12/2026. Stage `datadog` escrita em 24/12/2026.

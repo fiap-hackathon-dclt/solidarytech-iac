@@ -1,12 +1,12 @@
 name: IaC — Observability
 
-# As contas das ferramentas de observabilidade, que trocam a cada trial.
+# As contas das ferramentas de observabilidade, que trocam a cada trial, e os monitores do Datadog.
 # Por botão: é assim que a key de uma conta nova chega à AWS (ADR 0041).
 on:
   push:
     branches: [main]
     paths:
-      - "observability/**"
+      - "datadog/**"
       - ".github/workflows/iac-observability.yml"
   workflow_dispatch:
 
@@ -20,7 +20,6 @@ concurrency:
 
 jobs:
   # Copia para a AWS o que uma pessoa digitou no environment production (ADR 0040).
-  # O Terraform dos monitores e SLOs entra depois dele, na frente de SRE.
   secrets:
     name: Secrets
     runs-on: ubuntu-latest
@@ -71,3 +70,19 @@ jobs:
               --tags Key=Project,Value=SolidaryTech Key=Environment,Value=Production Key=CostCenter,Value=NGO-Core Key=ManagedBy,Value=iac-observability >/dev/null
           fi
           echo "$SECRET: gravado ($DD_SITE)"
+
+  # Monitor alterado ou conta nova: aplica só este stage, na mesma fila do IaC — Apply (ADR 0070).
+  datadog:
+    needs: secrets
+    concurrency:
+      group: iac-datadog
+      cancel-in-progress: false
+    uses: fiap-hackathon-dclt/reusable-workflows/.github/workflows/terraform-apply.yml@v2.1.0
+    with:
+      stage: datadog
+      state-bucket-prefix: solidarytech-iac-tfstate
+      state-kms-key-arn: ${{ vars.TF_STATE_KMS_KEY_ARN }}
+      aws-region: ${{ vars.AWS_REGION }}
+      environment: production
+    secrets:
+      aws-oidc-role-arn: ${{ vars.AWS_IAC_APPLY_ROLE_ARN }}

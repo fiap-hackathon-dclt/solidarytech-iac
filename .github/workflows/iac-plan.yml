@@ -21,8 +21,8 @@ jobs:
     name: iac
     uses: fiap-hackathon-dclt/reusable-workflows/.github/workflows/terraform-plan.yml@v2.1.0
     with:
-      # A addons não reprova o PR: com o ambiente derrubado à noite, não há cluster para o plan ler.
-      stages: '[{"stage":"foundation","required":true},{"stage":"infra","required":true},{"stage":"addons","required":false}]'
+      # addons e datadog não reprovam o PR: com o ambiente derrubado, não há cluster nem leitura do segredo.
+      stages: '[{"stage":"foundation","required":true},{"stage":"infra","required":true},{"stage":"addons","required":false},{"stage":"datadog","required":false}]'
       state-bucket-prefix: solidarytech-iac-tfstate
       state-kms-key-arn: ${{ vars.TF_STATE_KMS_KEY_ARN }}
       aws-region: ${{ vars.AWS_REGION }}

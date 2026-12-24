@@ -50,6 +50,12 @@ module "dynamodb_volunteers" {
 
   attributes = [
     { name = "volunteer_id", type = "S" },
+    { name = "ngo_id", type = "N" },
+  ]
+
+  # A lista de uma ONG lê só os inscritos dela, e não a tabela inteira (desafio 0043).
+  global_secondary_indexes = [
+    { name = "ngo_id-index", hash_key = "ngo_id" },
   ]
 
   # PITR fica para a frente de DR.

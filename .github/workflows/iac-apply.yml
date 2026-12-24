@@ -1,7 +1,8 @@
-name: IaC — Apply (infra → addons)
+name: IaC — Apply (infra → addons → datadog)
 
-# A cadeia que sobe e desce junta. A addons entra como job com needs: infra.
+# A cadeia que sobe e desce junta: cada stage é um job, encadeado com needs.
 # A foundation tem workflow próprio: um merge só nela não pode recriar a cadeia derrubada.
+# datadog/** fica fora do filtro: uma mudança só de monitor não pode subir o ambiente (ADR 0070).
 on:
   push:
     branches: [main]
@@ -70,5 +71,21 @@ jobs:
         ```bash
         aws ssm get-parameter --name /solidarytech/argocd/admin-password --with-decryption --query Parameter.Value --output text
         ```
+    secrets:
+      aws-oidc-role-arn: ${{ vars.AWS_IAC_APPLY_ROLE_ARN }}
+
+  # Por último: uma falha no Datadog não segura o ambiente. Fila comum com o IaC — Observability (ADR 0070).
+  datadog:
+    needs: addons
+    concurrency:
+      group: iac-datadog
+      cancel-in-progress: false
+    uses: fiap-hackathon-dclt/reusable-workflows/.github/workflows/terraform-apply.yml@v2.1.0
+    with:
+      stage: datadog
+      state-bucket-prefix: solidarytech-iac-tfstate
+      state-kms-key-arn: ${{ vars.TF_STATE_KMS_KEY_ARN }}
+      aws-region: ${{ vars.AWS_REGION }}
+      environment: production
     secrets:
       aws-oidc-role-arn: ${{ vars.AWS_IAC_APPLY_ROLE_ARN }}

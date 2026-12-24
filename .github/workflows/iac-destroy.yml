@@ -1,4 +1,4 @@
-name: IaC — Destroy (addons → infra)
+name: IaC — Destroy (datadog → addons → infra)
 
 on:
   workflow_dispatch:
@@ -53,6 +53,23 @@ jobs:
           fi
           echo "segue=true" >> "$GITHUB_OUTPUT"
 
+  # Cai primeiro: com o cluster no chão, o monitor de queda total daria alarme falso (ADR 0065).
+  datadog:
+    needs: guard
+    if: needs.guard.outputs.segue == 'true'
+    concurrency:
+      group: iac-datadog
+      cancel-in-progress: false
+    uses: fiap-hackathon-dclt/reusable-workflows/.github/workflows/terraform-destroy.yml@v2.1.0
+    with:
+      stage: datadog
+      state-bucket-prefix: solidarytech-iac-tfstate
+      state-kms-key-arn: ${{ vars.TF_STATE_KMS_KEY_ARN }}
+      aws-region: ${{ vars.AWS_REGION }}
+      environment: production
+    secrets:
+      aws-oidc-role-arn: ${{ vars.AWS_IAC_APPLY_ROLE_ARN }}
+
   # A addons lê o cluster na configuração dos providers: sem cluster, o destroy dela falharia.
   # Com o ambiente já derrubado, como no agendado de toda noite, ela é pulada.
   cluster:
@@ -78,9 +95,10 @@ jobs:
 
   # O eks-cleanup fica no primeiro da cadeia: remove o que os controllers criaram fora do state.
   # O environment registra a mudança em produção; sem aprovação, também no agendado (ADR 0042).
+  # !cancelled(): sem ele, uma falha do datadog pularia a addons, e a infra cairia com ela no ar.
   addons:
-    needs: cluster
-    if: needs.cluster.outputs.existe == 'true'
+    needs: [cluster, datadog]
+    if: ${{ !cancelled() && needs.cluster.outputs.existe == 'true' }}
     uses: fiap-hackathon-dclt/reusable-workflows/.github/workflows/terraform-destroy.yml@v2.1.0
     with:
       stage: addons

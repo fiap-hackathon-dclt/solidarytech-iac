@@ -7,6 +7,7 @@ locals {
     fila_envio         = { aviso = 1, critico = 5 }     # E2, falhas
     fila_processamento = { aviso = 5, critico = 20 }    # E3, falhas
     fila_pendentes     = { aviso = 10, critico = 20 }   # T1, doações
+    ngo_pai            = { critico = 3 }                # pai do composto, % das respostas (ADR 0085)
   }
 
   # janela em minutos, maior onde há pouco tráfego (ADR 0079).

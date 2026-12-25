@@ -90,10 +90,11 @@ O que existe dentro do Datadog, como código. Nada é feito à mão na interface
 | `monitors.tf` | O monitor de queda total: avisa quando o cluster passa 10 minutos sem mandar métricas ([ADRs 0065](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0065-stage-datadog-e-monitor-de-queda-total.md) e [0072](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0072-monitor-de-queda-total-avisa-pela-falta-de-dados.md)) |
 | `monitors-services.tf` | Taxa de erro e latência p95 de cada um dos 4 serviços: 8 monitores ([ADR 0074](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0074-doze-monitores-por-servico-e-pelo-caminho-da-doacao.md)) |
 | `monitors-queue.tf` | O caminho da doação pela fila: falhas no envio, falhas e latência do processamento, e doações publicadas e não processadas: 4 monitores (ADR 0074) |
+| `monitors-composite.tf` | Um incidente por falha: o filho confere o pai antes de tocar. São 2 monitores: o composto, que só dispara pelas falhas no processamento se o `ngo-service` não deu erro, e o pai dele, que não avisa ninguém ([ADR 0085](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0085-um-incidente-por-falha.md)) |
 | `locals.tf` | Os limiares, a janela de cada serviço e as tags comuns. Para mudar um limiar, mude só aqui ([ADRs 0078](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0078-limiares-dos-doze-monitores.md) e [0079](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0079-janela-maior-com-pouco-trafego-e-carencia-na-subida.md)) |
 | `providers.tf` | Lê a conta no Secrets Manager com `ephemeral`: as keys não vão para o state nem para o plan ([ADR 0069](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0069-terraform-do-datadog-le-as-keys-da-aws.md)) |
 
-**Crítico e aviso:** o crítico pede ação na hora, e o aviso só informa ([ADR 0080](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0080-cada-alerta-tem-um-papel-chamar-ou-informar.md)). Por enquanto, nenhum manda notificação: o destino entra com a frente de ITSM.
+**Quem toca:** o nível de cada alerta, de SEV1 a SEV4, está na [ADR 0084](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0084-severidade-por-impacto-e-urgencia.md). SEV1 e SEV2 tocam na hora. Por enquanto, nenhum manda notificação: o destino entra com a frente de ITSM.
 
 **Mudar um monitor:** abra o PR com o ambiente ligado. O plan lê a conta e valida a consulta no Datadog, e isso só funciona enquanto a `infra` existe ([ADR 0071](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0071-plan-do-datadog-com-a-permissao-que-ja-existe.md)).
 
@@ -215,4 +216,4 @@ A intenção é declará-las uma vez, no provider, para que cheguem a tudo o que
 
 ## Estado
 
-Bootstrap aplicado em 30/11/2026. Stage `foundation` e esteira de IaC escritas em 01/12/2026 ([ADR 0027](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0027-esteira-de-iac-e-stage-foundation.md)), com a `foundation` aplicada no mesmo dia. Stage `infra` escrita em 01/12/2026. Stage `datadog` escrita em 24/12/2026, com o monitor de queda total, e completada em 25/12/2026 com os 12 monitores dos golden signals.
+Bootstrap aplicado em 30/11/2026. Stage `foundation` e esteira de IaC escritas em 01/12/2026 ([ADR 0027](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0027-esteira-de-iac-e-stage-foundation.md)), com a `foundation` aplicada no mesmo dia. Stage `infra` escrita em 01/12/2026. Stage `datadog` escrita em 24/12/2026, com o monitor de queda total, e completada em 25/12/2026 com os 12 monitores dos golden signals e o composto da fila.

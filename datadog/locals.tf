@@ -1,0 +1,41 @@
+locals {
+  # Os limiares da ADR 0078: o nome, a consulta e a mensagem de cada monitor leem daqui.
+  limites = {
+    erros              = { aviso = 5, critico = 10 }    # E1, % das respostas
+    latencia           = { aviso = 250, critico = 500 } # L1, ms
+    fila_latencia      = { aviso = 1, critico = 3 }     # L2, s
+    fila_envio         = { aviso = 1, critico = 5 }     # E2, falhas
+    fila_processamento = { aviso = 5, critico = 20 }    # E3, falhas
+    fila_pendentes     = { aviso = 10, critico = 20 }   # T1, doações
+  }
+
+  # janela em minutos, maior onde há pouco tráfego (ADR 0079).
+  servicos = {
+    donation-service = {
+      janela  = 5
+      afeta   = "o registro das doações, o caminho crítico"
+      depende = "o banco `rds-${var.project}-donation`"
+    }
+    ngo-service = {
+      janela  = 5
+      afeta   = "a lista e o cadastro de ONGs, e o processamento de cada doação da fila"
+      depende = "o banco `rds-${var.project}-ngo`"
+    }
+    analytics-service = {
+      janela  = 10
+      afeta   = "a consulta dos totais por causa e por ONG"
+      depende = "a tabela `SolidaryTechAnalytics` do DynamoDB"
+    }
+    volunteer-service = {
+      janela  = 10
+      afeta   = "o cadastro de voluntários"
+      depende = "a tabela `SolidaryTechVolunteers` do DynamoDB"
+    }
+  }
+
+  tags = [
+    "project:${var.project}",
+    "env:${var.environment}",
+    "managed-by:terraform",
+  ]
+}

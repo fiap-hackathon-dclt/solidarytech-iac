@@ -65,9 +65,16 @@ resource "datadog_monitor" "fila_envio" {
 
 # E3: a mensagem volta para a fila a cada 30 s e, depois de 5 falhas, vai para a DLQ.
 resource "datadog_monitor" "fila_processamento" {
-  name  = "[${var.environment}] Fila de doações: falhas no processamento (aviso ${local.limites.fila_processamento.aviso}, crítico ${local.limites.fila_processamento.critico})"
-  type  = "query alert"
-  query = "sum(last_5m):sum:trace.Consumer.errors{service:analytics-service,env:${var.environment}}.as_count() >= ${local.limites.fila_processamento.critico}"
+  name = "[${var.environment}] Fila de doações: falhas no processamento (aviso ${local.limites.fila_processamento.aviso}, crítico ${local.limites.fila_processamento.critico})"
+  type = "query alert"
+
+  # O zero dá um valor ao monitor num dia sem falha. Sem ele, o composto ficaria sem estado (desafio 0045).
+  query = <<-EOT
+    sum(last_5m):(
+      sum:trace.Consumer.errors{service:analytics-service,env:${var.environment}}.as_count()
+      + 0 * sum:trace.Consumer.hits{service:analytics-service,env:${var.environment}}.as_count()
+    ) >= ${local.limites.fila_processamento.critico}
+  EOT
 
   monitor_thresholds {
     warning  = local.limites.fila_processamento.aviso

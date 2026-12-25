@@ -4,11 +4,12 @@ resource "datadog_monitor" "ngo_pai" {
   type = "query alert"
 
   # Sem by {service}: se o ngo-service sumisse, o grupo sumiria junto, e o composto não teria o que avaliar.
+  # O zero no fim dá um valor ao pai mesmo que o ngo-service não suba no dia (desafio 0045).
   query = <<-EOT
     sum(last_10m):(
       sum:trace.http.server.request.errors{service:ngo-service,env:${var.environment}}.as_count()
       / sum:trace.http.server.request.hits{service:ngo-service,env:${var.environment}}.as_count()
-    ) * 100 > ${local.limites.ngo_pai.critico}
+    ) * 100 + 0 * sum:trace.Consumer.hits{service:analytics-service,env:${var.environment}}.as_count() > ${local.limites.ngo_pai.critico}
   EOT
 
   # Mais sensível que o E1: precisa entrar antes do filho e sair depois dele.

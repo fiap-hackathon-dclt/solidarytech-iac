@@ -1,12 +1,12 @@
 locals {
-  # Os limiares da ADR 0078: o nome, a consulta e a mensagem de cada monitor leem daqui.
+  # Os limiares das ADRs 0078 e 0088: o nome, a consulta e a mensagem de cada monitor leem daqui.
   limites = {
     erros              = { aviso = 5, critico = 10 }    # E1, % das respostas
     latencia           = { aviso = 250, critico = 500 } # L1, ms
     fila_latencia      = { aviso = 1, critico = 3 }     # L2, s
     fila_envio         = { aviso = 1, critico = 5 }     # E2, falhas
-    fila_processamento = { aviso = 5, critico = 20 }    # E3, falhas
-    fila_pendentes     = { aviso = 10, critico = 20 }   # T1, doações
+    fila_processamento = { aviso = 25, critico = 80 }   # E3, falhas
+    fila_pendentes     = { aviso = 50, critico = 150 }  # T1, doações
     ngo_pai            = { critico = 3 }                # pai do composto, % das respostas (ADR 0085)
   }
 

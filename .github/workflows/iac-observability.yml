@@ -31,7 +31,7 @@ jobs:
           role-to-assume: ${{ vars.AWS_IAC_APPLY_ROLE_ARN }}
           aws-region: ${{ vars.AWS_REGION }}
 
-      # Antes do Datadog: uma key inválida encerra o job e não pode segurar esta senha.
+      # Os dois antes do Datadog: uma key inválida encerra o job e não pode segurar estes segredos.
       - name: Senha do Grafana
         env:
           GRAFANA_ADMIN_PASSWORD: ${{ secrets.GRAFANA_ADMIN_PASSWORD }}
@@ -40,6 +40,25 @@ jobs:
           SECRET=solidarytech/grafana/admin
           if [ -z "$GRAFANA_ADMIN_PASSWORD" ]; then echo "::notice::Grafana: sem senha no GitHub, mantida como está"; exit 0; fi
           VALUE=$(jq -n --arg p "$GRAFANA_ADMIN_PASSWORD" '{user: "admin", password: $p}')
+          if aws secretsmanager describe-secret --secret-id "$SECRET" >/dev/null 2>&1; then
+            aws secretsmanager put-secret-value --secret-id "$SECRET" --secret-string "$VALUE" >/dev/null
+          else
+            aws secretsmanager create-secret --name "$SECRET" --secret-string "$VALUE" \
+              --tags Key=Project,Value=SolidaryTech Key=Environment,Value=Production Key=CostCenter,Value=NGO-Core Key=ManagedBy,Value=iac-observability >/dev/null
+          fi
+          echo "$SECRET: gravado"
+
+      - name: Webhook do Slack
+        env:
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+        run: |
+          set -euo pipefail
+          SECRET=solidarytech/slack/webhook
+          if [ -z "$SLACK_WEBHOOK_URL" ]; then echo "::notice::Slack: sem endereço no GitHub, mantido como está"; exit 0; fi
+          # Um espaço ou uma quebra de linha a mais só apareceria quando o primeiro alerta não chegasse.
+          [[ "$SLACK_WEBHOOK_URL" =~ ^https://hooks\.slack\.com/services/[A-Za-z0-9/]+$ ]] \
+            || { echo "::error::o SLACK_WEBHOOK_URL não é o endereço de um webhook do Slack"; exit 1; }
+          VALUE=$(jq -n --arg u "$SLACK_WEBHOOK_URL" '{url: $u}')
           if aws secretsmanager describe-secret --secret-id "$SECRET" >/dev/null 2>&1; then
             aws secretsmanager put-secret-value --secret-id "$SECRET" --secret-string "$VALUE" >/dev/null
           else

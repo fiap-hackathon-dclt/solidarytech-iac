@@ -177,6 +177,7 @@ A divisão é por tema: a plataforma AWS fica no `IaC — Foundation`; as ferram
 | Secret `ARGOCD_ADMIN_PASSWORD` | SSM `/solidarytech/argocd/admin-password` | `IaC — Foundation` | A stage `addons` |
 | Secrets `DATADOG_API_KEY` e `DATADOG_APP_KEY`, e variable `DATADOG_SITE` | Secrets Manager `solidarytech/datadog/account`, os três juntos | `IaC — Observability` | O Collector, pelo External Secrets, sem a Application key; e a stage `datadog`, com as duas |
 | Secret `GRAFANA_ADMIN_PASSWORD` | Secrets Manager `solidarytech/grafana/admin`, com o usuário `admin` | `IaC — Observability` | O Grafana, pelo External Secrets |
+| Secret `SLACK_WEBHOOK_URL` | Secrets Manager `solidarytech/slack/webhook` | `IaC — Observability` | A stage `datadog`; e o Grafana, pelo External Secrets |
 
 **Para trocar um valor:** atualize o secret em *Settings → Environments → production* e rode o workflow que o grava, em Actions → *Run workflow*. Num trial novo do Datadog, é o `IaC — Observability`, com o ambiente desligado: assim, o destroy já apagou os monitores da conta antiga ([ADR 0070](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0070-stage-datadog-no-apply-e-no-observability.md)).
 

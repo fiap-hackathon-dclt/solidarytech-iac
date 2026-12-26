@@ -1,12 +1,13 @@
 name: IaC — Observability
 
-# As contas das ferramentas de observabilidade, que trocam a cada trial, e os monitores do Datadog.
+# As contas das ferramentas de observabilidade, que trocam a cada trial, o PagerDuty e os monitores do Datadog.
 # Por botão: é assim que a key de uma conta nova chega à AWS (ADR 0041).
 on:
   push:
     branches: [main]
     paths:
       - "datadog/**"
+      - "pagerduty/**"
       - ".github/workflows/iac-observability.yml"
   workflow_dispatch:
 
@@ -106,9 +107,24 @@ jobs:
           fi
           echo "$SECRET: gravado ($DD_SITE)"
 
+  # Antes do Datadog: é aqui que nascem as chaves com que ele abre incidentes (ADR 0092).
+  pagerduty:
+    needs: secrets
+    uses: fiap-hackathon-dclt/reusable-workflows/.github/workflows/terraform-apply.yml@v2.1.0
+    with:
+      stage: pagerduty
+      state-bucket-prefix: solidarytech-iac-tfstate
+      state-kms-key-arn: ${{ vars.TF_STATE_KMS_KEY_ARN }}
+      aws-region: ${{ vars.AWS_REGION }}
+      environment: production
+    secrets:
+      aws-oidc-role-arn: ${{ vars.AWS_IAC_APPLY_ROLE_ARN }}
+
   # Monitor alterado ou conta nova: aplica só este stage, na mesma fila do IaC — Apply (ADR 0070).
   datadog:
-    needs: secrets
+    needs: [secrets, pagerduty]
+    # O PagerDuty fora do ar não pode segurar os monitores.
+    if: ${{ !cancelled() && needs.secrets.result == 'success' }}
     concurrency:
       group: iac-datadog
       cancel-in-progress: false

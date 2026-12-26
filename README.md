@@ -28,6 +28,7 @@ Cada stage é um diretório com state próprio, separado pelo ciclo de vida dos 
 | [`infra/`](infra/) | `solidarytech/infra.tfstate` | **Sobe e desce**: destruída quando o ambiente não está em uso. Os dados dos bancos não sobrevivem ao destroy |
 | [`addons/`](addons/) | `solidarytech/addons.tfstate` | **Sobe e desce junto com a `infra`**: aplicada logo depois dela, e destruída antes |
 | [`datadog/`](datadog/) | `solidarytech/datadog.tfstate` | **Sobe e desce com o ambiente**: aplicada por último e destruída primeiro. Uma mudança só nela é aplicada pelo `IaC — Observability`, sem rodar o resto |
+| [`pagerduty/`](pagerduty/) | `solidarytech/pagerduty.tfstate` | Vida longa: **nunca é destruída**. O histórico de incidentes sobrevive ao ciclo de sobe e derruba. Aplicada pelo `IaC — Observability`, antes da `datadog` |
 
 ### `foundation`
 
@@ -100,14 +101,29 @@ O que existe dentro do Datadog, como código. Nada é feito à mão na interface
 
 **Mudar um monitor:** abra o PR com o ambiente ligado. O plan lê a conta e valida a consulta no Datadog, e isso só funciona enquanto a `infra` existe ([ADR 0071](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0071-plan-do-datadog-com-a-permissao-que-ja-existe.md)).
 
+### `pagerduty`
+
+Quem é chamado quando dispara um alerta de SEV1 ou SEV2, e de quanto em quanto tempo o celular toca. Fica fora do destroy porque os incidentes de um serviço apagado somem do relatório do PagerDuty ([ADR 0092](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0092-pagerduty-em-stage-propria-fora-do-destroy.md)).
+
+| Arquivo | O que faz |
+|---|---|
+| `main.tf` | A política de plantão, que toca a cada 5 min, no máximo 10 vezes. O serviço, que volta a tocar em 30 min se ninguém resolver e fecha o incidente sozinho em 4 h ([ADR 0094](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0094-pagerduty-recebe-so-o-que-toca.md)). E duas chaves que abrem e fecham incidentes, uma para o Datadog e outra para o Grafana, guardadas no Secrets Manager em `solidarytech/pagerduty/integration` ([ADR 0095](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0095-datadog-abre-e-fecha-incidente-por-webhook.md)) |
+| `providers.tf` | As tags obrigatórias em `default_tags`, e o provider `pagerduty`, que lê o token no SSM com `ephemeral`: ele não vai para o state nem para o plan |
+
+**Ainda não toca:** as chaves existem, mas o Datadog e o Grafana ainda não as usam.
+
+**Quem está de plantão:** a única pessoa da conta. O Terraform a encontra sozinho, e nenhum e-mail entra no Git. Se a conta ganhar uma segunda pessoa, o plan para com erro até alguém escolher.
+
+**As chaves ficam também no state,** porque o PagerDuty as devolve ao Terraform. Com elas dá para abrir e fechar incidentes, e nada mais.
+
 ## Esteira
 
 ```
 PR para a main ──▶ iac-plan.yml ──▶ terraform-plan (role solidarytech-iac-plan, só leitura)
                                       Validate ─┐
-                                      Security ─┴─▶ Plan (foundation, infra, addons, datadog) ─▶ comentário no PR
+                                      Security ─┴─▶ Plan (as 5 stages) ─▶ comentário no PR
 merge ─▶ iac-foundation.yml   secrets → foundation, no push em foundation/** ou pelo botão (vida longa)
-merge ─▶ iac-observability.yml secrets → datadog, no push em datadog/** ou pelo botão (a cada trial do Datadog)
+merge ─▶ iac-observability.yml secrets → pagerduty → datadog, no push em pagerduty/** ou datadog/**, ou pelo botão (a cada trial do Datadog)
 merge ─▶ iac-apply.yml        cadeia infra → addons → datadog, no push em infra/** ou addons/**, ou pelo botão
 botão ─▶ iac-destroy.yml      cadeia ao contrário: digitar DESTROY
 01:23 ─▶ iac-destroy.yml      todo dia, agendado, sem confirmação (e de novo às 02:47); só derruba até as 06:59
@@ -117,6 +133,8 @@ botão ─▶ iac-destroy.yml      cadeia ao contrário: digitar DESTROY
 
 A `datadog` é a única stage aplicada por dois workflows ([ADR 0070](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0070-stage-datadog-no-apply-e-no-observability.md)): pelo `IaC — Apply`, quando o ambiente sobe, e pelo `IaC — Observability`, quando um monitor muda ou a conta troca.
 
+A `pagerduty` também tem vida longa, mas não ganhou um workflow próprio: entra no `IaC — Observability`, antes da `datadog`, para a chave nascer antes de quem vai usá-la ([ADR 0092](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0092-pagerduty-em-stage-propria-fora-do-destroy.md)). Se ela falhar, a `datadog` é aplicada do mesmo jeito.
+
 Os workflows vivem no [`reusable-workflows`](https://github.com/fiap-hackathon-dclt/reusable-workflows); aqui ficam só gatilho, concorrência e parâmetros. **Não há gate de aprovação no apply**: o gate é o PR. Quem aprova o merge já leu o plano.
 
 **Subir e derrubar o ambiente:**
@@ -124,7 +142,7 @@ Os workflows vivem no [`reusable-workflows`](https://github.com/fiap-hackathon-d
 - **Derrubar:** Actions → `IaC — Destroy (datadog → addons → infra)` → digite `DESTROY`. Sem aprovação ([ADR 0039](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0039-environment-production-sem-aprovacao.md)). Antes do destroy, o workflow apaga as Applications do Argo CD, os nós do Karpenter e os load balancers. Apagar as Applications desliga o Thanos Receive com calma: ele fecha e envia ao S3 o bloco aberto, e o PVC sai junto com o disco ([ADR 0057](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0057-thanos-receive-com-disco-e-desligamento-antes-do-destroy.md)). Depois do destroy, dois jobs limpam o que sobra fora do Terraform: um esvazia a allowlist, e o outro apaga os discos que o driver EBS CSI criou e que ficaram soltos (tag `ebs.csi.aws.com/cluster-name`, só os desanexados). O log deste último diz "Nenhum disco órfão" quando o caminho normal funcionou.
 - **Destroy agendado:** todo dia às 01:23 e de novo às 02:47 (Brasília), sem confirmação, como rede de segurança de custo. **O GitHub atrasa o agendado em horas, ou não o entrega** ([desafio 0021](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/desafios/0021-agendado-nunca-disparou-neste-repositorio.md)): em 04/12 ele chegou às 10:54 e derrubou o ambiente em uso. Por isso, **o agendado só derruba se chegar entre 00:00 e 06:59 em Brasília**; fora disso, termina com um aviso e o ambiente fica de pé ([ADR 0043](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0043-destroy-agendado-so-de-madrugada.md)). Como ele pode não chegar, derrube o ambiente à mão ao fim do dia. Fora do minuto cheio e duas vezes, porque o GitHub pode descartar um agendado nos horários de pico ([desafio 0018](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/desafios/0018-destroy-agendado-nao-rodou.md)). Com o ambiente já derrubado, ele termina sem nada a fazer: um job confere antes se o cluster existe, e a `addons`, que lê o cluster na configuração dos providers, é pulada.
 - **Se só a `datadog` falhar no destroy,** a AWS é destruída do mesmo jeito, mas os monitores sobram e a execução termina em vermelho. Quando o Datadog responder, rode o Destroy de novo pelo botão.
-- **Os plans da `addons` e da `datadog` não reprovam o PR** (`required: false`): com o ambiente derrubado, não há cluster para ler nem permissão para ler a conta do Datadog.
+- **Os plans da `addons`, da `datadog` e da `pagerduty` não reprovam o PR** (`required: false`): com o ambiente derrubado, não há cluster para ler nem permissão para ler a conta do Datadog e as chaves do PagerDuty.
 - O apply e o destroy da cadeia dividem o mesmo grupo de concorrência e nunca rodam juntos. O job `datadog` tem uma fila própria, `iac-datadog`, dividida entre o Apply, o Observability e o Destroy.
 - **Atenção:** com o ambiente derrubado, um merge que toque `infra/**` sobe tudo de novo.
 
@@ -168,7 +186,7 @@ gh api repos/fiap-hackathon-dclt/solidarytech-iac/rulesets
 
 ## Segredos que você digita
 
-Todo segredo que uma pessoa precisa digitar entra por um lugar só: os secrets do environment `production` deste repositório. Um job `secrets` os grava na AWS, e quem consome lê de lá ([ADR 0040](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0040-segredo-digitado-entra-pelo-github.md)). Os que a máquina gera, como as senhas do RDS, nascem no Terraform e ninguém digita.
+Todo segredo que uma pessoa precisa digitar entra por um lugar só: os secrets do environment `production` deste repositório. Um job `secrets` os grava na AWS, e quem consome lê de lá ([ADR 0040](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0040-segredo-digitado-entra-pelo-github.md)). Os que a máquina gera, como as senhas do RDS e as chaves de integração do PagerDuty, nascem no Terraform e ninguém digita.
 
 A divisão é por tema: a plataforma AWS fica no `IaC — Foundation`; as ferramentas de observabilidade, cuja conta troca a cada trial, no `IaC — Observability` ([ADR 0041](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0041-workflow-proprio-para-a-observabilidade.md)).
 
@@ -179,7 +197,7 @@ A divisão é por tema: a plataforma AWS fica no `IaC — Foundation`; as ferram
 | Secrets `DATADOG_API_KEY` e `DATADOG_APP_KEY`, e variable `DATADOG_SITE` | Secrets Manager `solidarytech/datadog/account`, os três juntos | `IaC — Observability` | O Collector, pelo External Secrets, sem a Application key; e a stage `datadog`, com as duas |
 | Secret `GRAFANA_ADMIN_PASSWORD` | Secrets Manager `solidarytech/grafana/admin`, com o usuário `admin` | `IaC — Observability` | O Grafana, pelo External Secrets |
 | Secret `SLACK_WEBHOOK_URL` | Secrets Manager `solidarytech/slack/webhook` | `IaC — Observability` | A stage `datadog`; e o Grafana, pelo External Secrets |
-| Secret `PAGERDUTY_TOKEN` | SSM `/solidarytech/pagerduty/token` | `IaC — Observability` | A stage `pagerduty`, ainda por criar |
+| Secret `PAGERDUTY_TOKEN` | SSM `/solidarytech/pagerduty/token` | `IaC — Observability` | A stage `pagerduty` |
 
 **Para trocar um valor:** atualize o secret em *Settings → Environments → production* e rode o workflow que o grava, em Actions → *Run workflow*. Num trial novo do Datadog, é o `IaC — Observability`, com o ambiente desligado: assim, o destroy já apagou os monitores da conta antiga ([ADR 0070](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0070-stage-datadog-no-apply-e-no-observability.md)).
 
@@ -221,4 +239,4 @@ A intenção é declará-las uma vez, no provider, para que cheguem a tudo o que
 
 ## Estado
 
-Bootstrap aplicado em 30/11/2026. Stage `foundation` e esteira de IaC escritas em 01/12/2026 ([ADR 0027](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0027-esteira-de-iac-e-stage-foundation.md)), com a `foundation` aplicada no mesmo dia. Stage `infra` escrita em 01/12/2026. Stage `datadog` escrita em 24/12/2026, com o monitor de queda total, e completada em 25/12/2026 com os 12 monitores dos golden signals e o composto da fila.
+Bootstrap aplicado em 30/11/2026. Stage `foundation` e esteira de IaC escritas em 01/12/2026 ([ADR 0027](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0027-esteira-de-iac-e-stage-foundation.md)), com a `foundation` aplicada no mesmo dia. Stage `infra` escrita em 01/12/2026. Stage `datadog` escrita em 24/12/2026, com o monitor de queda total, e completada em 25/12/2026 com os 12 monitores dos golden signals e o composto da fila. Stage `pagerduty` escrita em 26/12/2026.

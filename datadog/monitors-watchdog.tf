@@ -21,6 +21,8 @@ resource "datadog_monitor" "deploy_com_defeito" {
     1. No APM, a página do serviço, em Deployments: que erro é novo, e em que rota?
     2. O defeito veio da versão? Volte a tag da imagem no gitops, por PR.
     {{/is_recovery}}
+
+    ${local.slack}
   EOT
 
   tags = concat(local.tags, ["signal:deploy"])
@@ -49,6 +51,8 @@ resource "datadog_monitor" "anomalia" {
     2. Houve deploy ou mudança de infraestrutura nessa hora?
     3. Já passou? Confira o motivo mesmo assim: pode ser o começo de uma falha maior.
     {{/is_recovery}}
+
+    ${local.slack}
   EOT
 
   tags = concat(local.tags, ["signal:anomaly"])

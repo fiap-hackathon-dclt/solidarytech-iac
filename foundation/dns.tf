@@ -4,6 +4,18 @@ resource "aws_route53_zone" "project" {
   comment = "SolidaryTech: delegada a partir do vitaolabs.com.br na Cloudflare"
 }
 
+# O "não existe" do DNS dura 1 min, como o registro da API. No padrão, de 15 min, a sonda falhava com tudo no ar (desafio 0046).
+resource "aws_route53_record" "soa" {
+  # A AWS cria este registro com a zona.
+  allow_overwrite = true
+
+  zone_id = aws_route53_zone.project.zone_id
+  name    = aws_route53_zone.project.name
+  type    = "SOA"
+  ttl     = 60
+  records = ["${aws_route53_zone.project.primary_name_server}. awsdns-hostmaster.amazon.com. 1 7200 900 1209600 86400"]
+}
+
 # Um certificado por host, sem curinga: um host novo não recria os que o ALB já usa (desafio 0033).
 resource "aws_acm_certificate" "host" {
   for_each = var.hosts

@@ -11,6 +11,8 @@ resource "datadog_monitor" "deploy_com_defeito" {
   # Sem evento há 1 hora, a contagem vale zero e o monitor volta ao verde.
   on_missing_data = "default"
 
+  notification_preset_name = local.extras
+
   message = <<-EOT
     {{#is_alert}}A versão nova do `{{service.name}}` parece ter defeito: {{event.title}}{{/is_alert}}
     {{#is_recovery}}Faz 1 hora que o Datadog não aponta defeito na versão do `{{service.name}}`.{{/is_recovery}}
@@ -39,6 +41,8 @@ resource "datadog_monitor" "anomalia" {
   }
 
   on_missing_data = "default"
+
+  notification_preset_name = local.extras
 
   message = <<-EOT
     {{#is_alert}}O `{{service.name}}` saiu do comportamento normal: {{event.title}}{{/is_alert}}

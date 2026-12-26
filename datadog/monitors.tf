@@ -28,6 +28,8 @@ resource "datadog_monitor" "queda_total" {
     {{#is_no_data_recovery}}
     O cluster voltou a mandar métricas ao Datadog.
     {{/is_no_data_recovery}}
+
+    ${local.slack}
   EOT
 
   tags = [

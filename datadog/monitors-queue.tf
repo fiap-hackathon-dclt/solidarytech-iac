@@ -25,6 +25,8 @@ resource "datadog_monitor" "fila_latencia" {
     2. O `ngo-service` está lento? Ele tem monitor de latência próprio.
     3. O DynamoDB está recusando ou atrasando gravações na tabela `SolidaryTechAnalytics`?
     {{/is_recovery}}
+
+    ${local.slack}
   EOT
 
   tags = concat(local.tags, ["service:analytics-service", "signal:latency"])
@@ -58,6 +60,8 @@ resource "datadog_monitor" "fila_envio" {
     2. Acesso negado? Confira a permissão do `donation-service` na fila.
     3. Tempo esgotado? Confira a saída de rede do cluster.
     {{/is_recovery}}
+
+    ${local.slack}
   EOT
 
   tags = concat(local.tags, ["service:donation-service", "signal:errors"])
@@ -97,6 +101,8 @@ resource "datadog_monitor" "fila_processamento" {
     2. No APM, os traces com erro de `process ${var.project}-donations`.
     3. Há doações na fila `${var.project}-donations-dlq`? Corrigida a causa, elas precisam voltar à fila principal.
     {{/is_recovery}}
+
+    ${local.slack}
   EOT
 
   tags = concat(local.tags, ["service:analytics-service", "signal:errors"])
@@ -136,6 +142,8 @@ resource "datadog_monitor" "fila_pendentes" {
     2. De pé, mas sem ler a fila? Procure "erro ao ler a fila" no log dele.
     3. Nenhum dos dois? Veja no SQS quantas mensagens esperam em `${var.project}-donations`.
     {{/is_recovery}}
+
+    ${local.slack}
   EOT
 
   tags = concat(local.tags, ["service:analytics-service", "signal:traffic"])

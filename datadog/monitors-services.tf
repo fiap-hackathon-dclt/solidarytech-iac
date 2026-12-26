@@ -36,6 +36,8 @@ resource "datadog_monitor" "erros" {
     2. A dependência, ${each.value.depende}, responde? Acesso negado aponta para a permissão do serviço.
     3. Saiu versão nova há pouco? Compare a tag `version` dos traces.
     {{/is_recovery}}
+
+    ${local.slack}
   EOT
 
   tags = concat(local.tags, ["service:${each.key}", "signal:errors"])
@@ -72,6 +74,8 @@ resource "datadog_monitor" "latencia" {
     2. É a dependência, ${each.value.depende}? Veja a carga dela.
     3. É o próprio serviço? Veja se o pod está no limite de CPU.
     {{/is_recovery}}
+
+    ${local.slack}
   EOT
 
   tags = concat(local.tags, ["service:${each.key}", "signal:latency"])

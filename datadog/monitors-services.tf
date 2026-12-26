@@ -24,6 +24,11 @@ resource "datadog_monitor" "erros" {
   # Só funciona com o by {service} da consulta (ADR 0079).
   new_group_delay = 300
 
+  # O nome já diz o serviço.
+  include_tags = false
+
+  notification_preset_name = local.extras
+
   message = <<-EOT
     {{#is_alert}}Mais de ${local.limites.erros.critico}% das respostas do `${each.key}` são erro 5xx.{{/is_alert}}
     {{#is_warning}}Mais de ${local.limites.erros.aviso}% das respostas do `${each.key}` são erro 5xx. O crítico é ${local.limites.erros.critico}%.{{/is_warning}}
@@ -61,6 +66,11 @@ resource "datadog_monitor" "latencia" {
   require_full_window = false
   evaluation_delay    = 60
   new_group_delay     = 300
+
+  # O nome já diz o serviço.
+  include_tags = false
+
+  notification_preset_name = local.extras
 
   message = <<-EOT
     {{#is_alert}}O p95 do `${each.key}` passou de ${local.limites.latencia.critico} ms.{{/is_alert}}

@@ -13,6 +13,8 @@ resource "datadog_monitor" "fila_latencia" {
   require_full_window = false
   evaluation_delay    = 60
 
+  notification_preset_name = local.extras
+
   message = <<-EOT
     {{#is_alert}}Processar uma doação da fila leva mais de ${local.limites.fila_latencia.critico} s (p95).{{/is_alert}}
     {{#is_warning}}Processar uma doação da fila leva mais de ${local.limites.fila_latencia.aviso} s (p95). O crítico é ${local.limites.fila_latencia.critico} s.{{/is_warning}}
@@ -47,6 +49,8 @@ resource "datadog_monitor" "fila_envio" {
   on_missing_data     = "default"
   require_full_window = false
   evaluation_delay    = 60
+
+  notification_preset_name = local.extras
 
   message = <<-EOT
     {{#is_alert}}O SQS recusou ${local.limites.fila_envio.critico} ou mais envios nos últimos 5 minutos.{{/is_alert}}
@@ -89,6 +93,8 @@ resource "datadog_monitor" "fila_processamento" {
   require_full_window = false
   evaluation_delay    = 60
 
+  notification_preset_name = local.extras
+
   message = <<-EOT
     {{#is_alert}}O processamento das doações falhou ${local.limites.fila_processamento.critico} vezes ou mais em 5 minutos.{{/is_alert}}
     {{#is_warning}}O processamento das doações falhou ${local.limites.fila_processamento.aviso} vezes ou mais em 5 minutos. O crítico é ${local.limites.fila_processamento.critico}.{{/is_warning}}
@@ -129,6 +135,8 @@ resource "datadog_monitor" "fila_pendentes" {
   on_missing_data     = "default"
   require_full_window = false
   evaluation_delay    = 60
+
+  notification_preset_name = local.extras
 
   message = <<-EOT
     {{#is_alert}}Mais de ${local.limites.fila_pendentes.critico} doações dos últimos 5 minutos não foram processadas.{{/is_alert}}

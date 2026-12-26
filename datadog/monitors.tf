@@ -14,6 +14,8 @@ resource "datadog_monitor" "queda_total" {
   # O padrão é true, que cancela a avaliação com a janela incompleta.
   require_full_window = false
 
+  notification_preset_name = local.extras
+
   message = <<-EOT
     {{#is_no_data}}
     O cluster parou de mandar métricas ao Datadog há 10 minutos.

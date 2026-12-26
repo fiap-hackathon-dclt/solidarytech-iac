@@ -17,4 +17,7 @@ resource "datadog_webhook" "slack" {
 
 locals {
   slack = "@webhook-${datadog_webhook.slack.name}"
+
+  # Com mais de 5 links na mensagem, o Slack não mostra o gráfico (desafio 0049).
+  extras = "show_only_snapshot"
 }

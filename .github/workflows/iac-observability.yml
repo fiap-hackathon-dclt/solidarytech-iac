@@ -31,7 +31,7 @@ jobs:
           role-to-assume: ${{ vars.AWS_IAC_APPLY_ROLE_ARN }}
           aws-region: ${{ vars.AWS_REGION }}
 
-      # Os dois antes do Datadog: uma key inválida encerra o job e não pode segurar estes segredos.
+      # Os três antes do Datadog: uma key inválida encerra o job e não pode segurar estes segredos.
       - name: Senha do Grafana
         env:
           GRAFANA_ADMIN_PASSWORD: ${{ secrets.GRAFANA_ADMIN_PASSWORD }}
@@ -66,6 +66,22 @@ jobs:
               --tags Key=Project,Value=SolidaryTech Key=Environment,Value=Production Key=CostCenter,Value=NGO-Core Key=ManagedBy,Value=iac-observability >/dev/null
           fi
           echo "$SECRET: gravado"
+
+      - name: Token do PagerDuty
+        env:
+          KMS_KEY: ${{ vars.TF_STATE_KMS_KEY_ARN }}
+          PAGERDUTY_TOKEN: ${{ secrets.PAGERDUTY_TOKEN }}
+        run: |
+          set -euo pipefail
+          PARAM=/solidarytech/pagerduty/token
+          if [ -z "$PAGERDUTY_TOKEN" ]; then echo "::notice::PagerDuty: sem token no GitHub, mantido como está"; exit 0; fi
+          # Aviso, e não erro: o PagerDuty fora do ar não pode segurar os monitores.
+          curl -sf --max-time 20 -H "Authorization: Token token=$PAGERDUTY_TOKEN" https://api.pagerduty.com/abilities >/dev/null \
+            || { echo "::warning::o PagerDuty não aceitou o PAGERDUTY_TOKEN, mantido o que está na AWS"; exit 0; }
+          aws ssm put-parameter --name "$PARAM" --type SecureString --key-id "$KMS_KEY" --value "$PAGERDUTY_TOKEN" --overwrite >/dev/null
+          aws ssm add-tags-to-resource --resource-type Parameter --resource-id "$PARAM" \
+            --tags Key=Project,Value=SolidaryTech Key=Environment,Value=Production Key=CostCenter,Value=NGO-Core Key=ManagedBy,Value=iac-observability
+          echo "$PARAM: gravado"
 
       - name: Conta do Datadog
         env:

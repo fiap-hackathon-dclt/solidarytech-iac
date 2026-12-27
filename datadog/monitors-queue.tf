@@ -16,8 +16,8 @@ resource "datadog_monitor" "fila_latencia" {
   notification_preset_name = local.extras
 
   message = <<-EOT
-    {{#is_alert}}Processar uma doação da fila leva mais de ${local.limites.fila_latencia.critico} s (p95).{{/is_alert}}
-    {{#is_warning}}Processar uma doação da fila leva mais de ${local.limites.fila_latencia.aviso} s (p95). O crítico é ${local.limites.fila_latencia.critico} s.{{/is_warning}}
+    {{#is_alert}}${local.niveis.fila_latencia.critico} · Processar uma doação da fila leva mais de ${local.limites.fila_latencia.critico} s (p95).{{/is_alert}}
+    {{#is_warning}}${local.niveis.fila_latencia.aviso} · Processar uma doação da fila leva mais de ${local.limites.fila_latencia.aviso} s (p95). O crítico é ${local.limites.fila_latencia.critico} s.{{/is_warning}}
     {{#is_recovery}}O processamento da fila voltou ao normal.{{/is_recovery}}
     {{^is_recovery}}
     Quem doa não percebe, mas os totais atrasam. Com 3 s, a consulta ao `ngo-service` desiste, e a lentidão vira falha.
@@ -29,6 +29,7 @@ resource "datadog_monitor" "fila_latencia" {
     {{/is_recovery}}
 
     ${local.slack}
+    ${local.chama.fila_latencia}
   EOT
 
   tags = concat(local.tags, ["service:analytics-service", "signal:latency"])
@@ -53,8 +54,8 @@ resource "datadog_monitor" "fila_envio" {
   notification_preset_name = local.extras
 
   message = <<-EOT
-    {{#is_alert}}O SQS recusou ${local.limites.fila_envio.critico} ou mais envios nos últimos 5 minutos.{{/is_alert}}
-    {{#is_warning}}O SQS recusou ${local.limites.fila_envio.aviso} ou mais envios nos últimos 5 minutos. O crítico é ${local.limites.fila_envio.critico}.{{/is_warning}}
+    {{#is_alert}}${local.niveis.fila_envio.critico} · O SQS recusou ${local.limites.fila_envio.critico} ou mais envios nos últimos 5 minutos.{{/is_alert}}
+    {{#is_warning}}${local.niveis.fila_envio.aviso} · O SQS recusou ${local.limites.fila_envio.aviso} ou mais envios nos últimos 5 minutos. O crítico é ${local.limites.fila_envio.critico}.{{/is_warning}}
     {{#is_recovery}}O envio das doações à fila voltou ao normal.{{/is_recovery}}
     {{^is_recovery}}
     A doação foi salva, e quem doou não viu erro, mas ela não entra nos totais: o código não reenvia.
@@ -66,6 +67,7 @@ resource "datadog_monitor" "fila_envio" {
     {{/is_recovery}}
 
     ${local.slack}
+    ${local.chama.fila_envio}
   EOT
 
   tags = concat(local.tags, ["service:donation-service", "signal:errors"])
@@ -96,8 +98,8 @@ resource "datadog_monitor" "fila_processamento" {
   notification_preset_name = local.extras
 
   message = <<-EOT
-    {{#is_alert}}O processamento das doações falhou ${local.limites.fila_processamento.critico} vezes ou mais em 5 minutos.{{/is_alert}}
-    {{#is_warning}}O processamento das doações falhou ${local.limites.fila_processamento.aviso} vezes ou mais em 5 minutos. O crítico é ${local.limites.fila_processamento.critico}.{{/is_warning}}
+    {{#is_alert}}${local.niveis.fila_processamento.critico} · O processamento das doações falhou ${local.limites.fila_processamento.critico} vezes ou mais em 5 minutos.{{/is_alert}}
+    {{#is_warning}}${local.niveis.fila_processamento.aviso} · O processamento das doações falhou ${local.limites.fila_processamento.aviso} vezes ou mais em 5 minutos. O crítico é ${local.limites.fila_processamento.critico}.{{/is_warning}}
     {{#is_recovery}}O processamento das doações voltou ao normal.{{/is_recovery}}
     {{^is_recovery}}
     Cada doação é tentada 5 vezes, a cada 30 s. Depois disso, vai para a DLQ e fica fora dos totais.
@@ -139,8 +141,8 @@ resource "datadog_monitor" "fila_pendentes" {
   notification_preset_name = local.extras
 
   message = <<-EOT
-    {{#is_alert}}Mais de ${local.limites.fila_pendentes.critico} doações dos últimos 5 minutos não foram processadas.{{/is_alert}}
-    {{#is_warning}}Mais de ${local.limites.fila_pendentes.aviso} doações dos últimos 5 minutos não foram processadas. O crítico é ${local.limites.fila_pendentes.critico}.{{/is_warning}}
+    {{#is_alert}}${local.niveis.fila_pendentes.critico} · Mais de ${local.limites.fila_pendentes.critico} doações dos últimos 5 minutos não foram processadas.{{/is_alert}}
+    {{#is_warning}}${local.niveis.fila_pendentes.aviso} · Mais de ${local.limites.fila_pendentes.aviso} doações dos últimos 5 minutos não foram processadas. O crítico é ${local.limites.fila_pendentes.critico}.{{/is_warning}}
     {{#is_recovery}}A fila voltou a ser processada.{{/is_recovery}}
     {{^is_recovery}}
     As doações estão salvas e esperam na fila por até 4 dias. Os totais por causa e por ONG ficam atrasados.
@@ -152,6 +154,7 @@ resource "datadog_monitor" "fila_pendentes" {
     {{/is_recovery}}
 
     ${local.slack}
+    ${local.chama.fila_pendentes}
   EOT
 
   tags = concat(local.tags, ["service:analytics-service", "signal:traffic"])

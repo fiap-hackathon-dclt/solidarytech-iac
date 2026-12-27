@@ -10,6 +10,22 @@ locals {
     ngo_pai            = { critico = 3 }                # pai do composto, % das respostas (ADR 0085)
   }
 
+  # O nível de cada situação, como na ADR 0084. SEV1 e SEV2 tocam no PagerDuty (ADR 0094).
+  niveis = {
+    "erros/donation-service"     = { aviso = "SEV2", critico = "SEV1" }
+    "erros/ngo-service"          = { aviso = "SEV4", critico = "SEV2" }
+    "erros/volunteer-service"    = { aviso = "SEV4", critico = "SEV3" }
+    "erros/analytics-service"    = { aviso = "SEV4", critico = "SEV3" }
+    "latencia/donation-service"  = { aviso = "SEV4", critico = "SEV2" }
+    "latencia/ngo-service"       = { aviso = "SEV4", critico = "SEV3" }
+    "latencia/volunteer-service" = { aviso = "SEV4", critico = "SEV3" }
+    "latencia/analytics-service" = { aviso = "SEV4", critico = "SEV3" }
+    fila_latencia                = { aviso = "SEV4", critico = "SEV3" }
+    fila_envio                   = { aviso = "SEV3", critico = "SEV2" }
+    fila_processamento           = { aviso = "SEV4", critico = "SEV2" } # toca pelo composto (ADR 0085)
+    fila_pendentes               = { aviso = "SEV4", critico = "SEV3" }
+  }
+
   # janela em minutos, maior onde há pouco tráfego (ADR 0079).
   servicos = {
     donation-service = {

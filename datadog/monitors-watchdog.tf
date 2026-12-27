@@ -14,7 +14,7 @@ resource "datadog_monitor" "deploy_com_defeito" {
   notification_preset_name = local.extras
 
   message = <<-EOT
-    {{#is_alert}}A versão nova do `{{service.name}}` parece ter defeito: {{event.title}}{{/is_alert}}
+    {{#is_alert}}SEV4 · A versão nova do `{{service.name}}` parece ter defeito: {{event.title}}{{/is_alert}}
     {{#is_recovery}}Faz 1 hora que o Datadog não aponta defeito na versão do `{{service.name}}`.{{/is_recovery}}
     {{^is_recovery}}
     Este aviso não chama ninguém. Se a falha for grave, os monitores de erro e de latência chamam.
@@ -45,7 +45,7 @@ resource "datadog_monitor" "anomalia" {
   notification_preset_name = local.extras
 
   message = <<-EOT
-    {{#is_alert}}O `{{service.name}}` saiu do comportamento normal: {{event.title}}{{/is_alert}}
+    {{#is_alert}}SEV4 · O `{{service.name}}` saiu do comportamento normal: {{event.title}}{{/is_alert}}
     {{#is_recovery}}Faz 1 hora que o Datadog não vê nada fora do normal no `{{service.name}}`.{{/is_recovery}}
     {{^is_recovery}}
     Este aviso não chama ninguém. Se a falha for grave, os monitores de erro e de latência chamam.

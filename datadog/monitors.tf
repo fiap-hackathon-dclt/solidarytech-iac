@@ -18,7 +18,7 @@ resource "datadog_monitor" "queda_total" {
 
   message = <<-EOT
     {{#is_no_data}}
-    O cluster parou de mandar métricas ao Datadog há 10 minutos.
+    SEV1 · O cluster parou de mandar métricas ao Datadog há 10 minutos.
 
     Confira nesta ordem:
     1. O ambiente foi derrubado? Se o `IaC — Destroy` rodou, o destroy do stage `datadog` falhou e este monitor sobrou.
@@ -26,9 +26,13 @@ resource "datadog_monitor" "queda_total" {
     3. O Collector está de pé? `kubectl get pods -n observability -l app.kubernetes.io/name=opentelemetry-collector`
     4. Os serviços estão de pé? As métricas saem deles: `kubectl get pods -A`
     5. Tudo de pé: veja no log do Collector se o envio ao Datadog falha, por saída de rede ou por API key.
+
+    ${local.abre.SEV1}
     {{/is_no_data}}
     {{#is_no_data_recovery}}
     O cluster voltou a mandar métricas ao Datadog.
+
+    ${local.fecha}
     {{/is_no_data_recovery}}
 
     ${local.slack}

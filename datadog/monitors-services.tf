@@ -30,8 +30,8 @@ resource "datadog_monitor" "erros" {
   notification_preset_name = local.extras
 
   message = <<-EOT
-    {{#is_alert}}Mais de ${local.limites.erros.critico}% das respostas do `${each.key}` são erro 5xx.{{/is_alert}}
-    {{#is_warning}}Mais de ${local.limites.erros.aviso}% das respostas do `${each.key}` são erro 5xx. O crítico é ${local.limites.erros.critico}%.{{/is_warning}}
+    {{#is_alert}}${local.niveis["erros/${each.key}"].critico} · Mais de ${local.limites.erros.critico}% das respostas do `${each.key}` são erro 5xx.{{/is_alert}}
+    {{#is_warning}}${local.niveis["erros/${each.key}"].aviso} · Mais de ${local.limites.erros.aviso}% das respostas do `${each.key}` são erro 5xx. O crítico é ${local.limites.erros.critico}%.{{/is_warning}}
     {{#is_recovery}}A taxa de erro do `${each.key}` voltou ao normal.{{/is_recovery}}
     {{^is_recovery}}
     Afeta ${each.value.afeta}.
@@ -43,6 +43,7 @@ resource "datadog_monitor" "erros" {
     {{/is_recovery}}
 
     ${local.slack}
+    ${local.chama["erros/${each.key}"]}
   EOT
 
   tags = concat(local.tags, ["service:${each.key}", "signal:errors"])
@@ -73,8 +74,8 @@ resource "datadog_monitor" "latencia" {
   notification_preset_name = local.extras
 
   message = <<-EOT
-    {{#is_alert}}O p95 do `${each.key}` passou de ${local.limites.latencia.critico} ms.{{/is_alert}}
-    {{#is_warning}}O p95 do `${each.key}` passou de ${local.limites.latencia.aviso} ms. O crítico é ${local.limites.latencia.critico} ms.{{/is_warning}}
+    {{#is_alert}}${local.niveis["latencia/${each.key}"].critico} · O p95 do `${each.key}` passou de ${local.limites.latencia.critico} ms.{{/is_alert}}
+    {{#is_warning}}${local.niveis["latencia/${each.key}"].aviso} · O p95 do `${each.key}` passou de ${local.limites.latencia.aviso} ms. O crítico é ${local.limites.latencia.critico} ms.{{/is_warning}}
     {{#is_recovery}}O p95 do `${each.key}` voltou ao normal.{{/is_recovery}}
     {{^is_recovery}}
     Afeta ${each.value.afeta}.
@@ -86,6 +87,7 @@ resource "datadog_monitor" "latencia" {
     {{/is_recovery}}
 
     ${local.slack}
+    ${local.chama["latencia/${each.key}"]}
   EOT
 
   tags = concat(local.tags, ["service:${each.key}", "signal:latency"])

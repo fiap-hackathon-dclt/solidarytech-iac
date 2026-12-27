@@ -28,10 +28,11 @@ data "aws_iam_policy_document" "aiops_queue" {
       identifiers = ["sns.amazonaws.com"]
     }
 
+    # ARN pelo nome: o módulo da fila decide no plan se cria a policy, antes de o tópico existir.
     condition {
       test     = "ArnEquals"
       variable = "aws:SourceArn"
-      values   = [aws_sns_topic.aiops_alerts.arn]
+      values   = ["arn:aws:sns:${var.region}:${local.account_id}:${local.aiops_alerts}"]
     }
   }
 }

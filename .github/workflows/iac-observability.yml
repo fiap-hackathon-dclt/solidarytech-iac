@@ -32,7 +32,7 @@ jobs:
           role-to-assume: ${{ vars.AWS_IAC_APPLY_ROLE_ARN }}
           aws-region: ${{ vars.AWS_REGION }}
 
-      # Os três antes do Datadog: uma key inválida encerra o job e não pode segurar estes segredos.
+      # Os quatro antes do Datadog: uma key inválida encerra o job e não pode segurar estes segredos.
       - name: Senha do Grafana
         env:
           GRAFANA_ADMIN_PASSWORD: ${{ secrets.GRAFANA_ADMIN_PASSWORD }}
@@ -83,6 +83,25 @@ jobs:
           aws ssm add-tags-to-resource --resource-type Parameter --resource-id "$PARAM" \
             --tags Key=Project,Value=SolidaryTech Key=Environment,Value=Production Key=CostCenter,Value=NGO-Core Key=ManagedBy,Value=iac-observability
           echo "$PARAM: gravado"
+
+      - name: Chave da OpenAI
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+        run: |
+          set -euo pipefail
+          SECRET=solidarytech/openai/api-key
+          if [ -z "$OPENAI_API_KEY" ]; then echo "::notice::OpenAI: sem chave no GitHub, mantida como está"; exit 0; fi
+          # Aviso, e não erro: a OpenAI fora do ar não pode segurar os monitores.
+          curl -sf --max-time 20 -H "Authorization: Bearer $OPENAI_API_KEY" https://api.openai.com/v1/models >/dev/null \
+            || { echo "::warning::a OpenAI não aceitou a OPENAI_API_KEY, mantida a que está na AWS"; exit 0; }
+          VALUE=$(jq -n --arg k "$OPENAI_API_KEY" '{api_key: $k}')
+          if aws secretsmanager describe-secret --secret-id "$SECRET" >/dev/null 2>&1; then
+            aws secretsmanager put-secret-value --secret-id "$SECRET" --secret-string "$VALUE" >/dev/null
+          else
+            aws secretsmanager create-secret --name "$SECRET" --secret-string "$VALUE" \
+              --tags Key=Project,Value=SolidaryTech Key=Environment,Value=Production Key=CostCenter,Value=NGO-Core Key=ManagedBy,Value=iac-observability >/dev/null
+          fi
+          echo "$SECRET: gravado"
 
       - name: Conta do Datadog
         env:

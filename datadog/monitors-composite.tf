@@ -33,9 +33,11 @@ resource "datadog_monitor" "fila_processamento_filho" {
   type  = "composite"
   query = "${datadog_monitor.fila_processamento.id} && !${datadog_monitor.ngo_pai.id}"
 
+  notification_preset_name = local.extras
+
   message = <<-EOT
-    {{#is_alert}}O processamento das doações falhou ${local.limites.fila_processamento.critico} vezes ou mais em 5 minutos, e o `ngo-service` não registra erro.{{/is_alert}}
-    {{#is_warning}}O processamento das doações falhou ${local.limites.fila_processamento.aviso} vezes ou mais em 5 minutos, e o `ngo-service` não registra erro. O crítico é ${local.limites.fila_processamento.critico}.{{/is_warning}}
+    {{#is_alert}}${local.niveis.fila_processamento.critico} · O processamento das doações falhou ${local.limites.fila_processamento.critico} vezes ou mais em 5 minutos, e o `ngo-service` não registra erro.{{/is_alert}}
+    {{#is_warning}}${local.niveis.fila_processamento.aviso} · O processamento das doações falhou ${local.limites.fila_processamento.aviso} vezes ou mais em 5 minutos, e o `ngo-service` não registra erro. O crítico é ${local.limites.fila_processamento.critico}.{{/is_warning}}
     {{#is_recovery}}O processamento das doações voltou ao normal, ou o `ngo-service` passou a dar erro, e o alerta dele assumiu.{{/is_recovery}}
     {{^is_recovery}}
     Cada doação é tentada 5 vezes, a cada 30 s. Depois disso, vai para a DLQ e fica fora dos totais.
@@ -45,6 +47,8 @@ resource "datadog_monitor" "fila_processamento_filho" {
     2. No APM, os traces com erro de `process ${var.project}-donations`: a consulta ao `ngo-service` passou de 3 s, ou o DynamoDB recusou a gravação?
     3. Há doações na fila `${var.project}-donations-dlq`? Corrigida a causa, elas precisam voltar à fila principal.
     {{/is_recovery}}
+
+    ${local.chama.fila_processamento}
   EOT
 
   tags = concat(local.tags, ["service:analytics-service", "signal:errors"])

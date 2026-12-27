@@ -41,6 +41,7 @@ variable "services" {
     "donation-service",
     "volunteer-service",
     "analytics-service",
+    "aiops-service",
   ]
 }
 

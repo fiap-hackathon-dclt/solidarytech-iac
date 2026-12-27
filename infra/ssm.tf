@@ -13,6 +13,8 @@ locals {
     "analytics-table"                 = { value = module.dynamodb_analytics.table_name, description = "Tabela do analytics-service." }
     "reports-bucket"                  = { value = module.s3_reports.bucket_id, description = "Bucket dos relatórios dos scanners (ADR 0019)." }
     "reports-queue-url"               = { value = module.sqs_reports.queue_url, description = "Fila avisada a cada relatório novo." }
+    "aiops-topic-arn"                 = { value = aws_sns_topic.aiops_alerts.arn, description = "Tópico em que o Grafana e o Datadog publicam os alertas graves (ADR 0100)." }
+    "aiops-queue-url"                 = { value = module.sqs_aiops.queue_url, description = "Fila que o KEDA vigia para ligar o aiops-service." }
     "rds-ngo-secret-name"             = { value = module.rds_secret["ngo"].secret_name, description = "Segredo com a DATABASE_URL do ngo-service." }
     "rds-donation-secret-name"        = { value = module.rds_secret["donation"].secret_name, description = "Segredo com a DATABASE_URL do donation-service." }
     "irsa/aws-lb-controller-role-arn" = { value = module.lb_controller.role_arn, description = "Role IRSA do AWS Load Balancer Controller." }

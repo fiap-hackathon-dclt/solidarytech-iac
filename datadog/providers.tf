@@ -1,4 +1,4 @@
-# Lê os segredos e cria só a role do workflow do Datadog (aiops.tf).
+# Lê os segredos e cria a role do workflow (aiops.tf) e o segredo da chave dos traces (aiops-traces.tf).
 provider "aws" {
   region = var.region
 

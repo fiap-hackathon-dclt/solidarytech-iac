@@ -1,6 +1,16 @@
-# Só para ler o segredo: este stage não cria nada na AWS.
+# Lê os segredos e cria só a role do workflow do Datadog (aiops.tf).
 provider "aws" {
   region = var.region
+
+  default_tags {
+    tags = {
+      Project     = "SolidaryTech"
+      Environment = "Production"
+      CostCenter  = "NGO-Core"
+      ManagedBy   = "terraform"
+      Stack       = "datadog"
+    }
+  }
 }
 
 # ephemeral: o valor existe só durante a execução, fora do state e do plan (ADR 0069).

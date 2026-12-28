@@ -101,12 +101,13 @@ resource "datadog_workflow_automation" "aiops" {
         { name = "region", value = var.region },
         { name = "topicArn", value = local.aiops_topic },
         # O contrato com o aiops-service (alerta.py), o mesmo do Grafana: mudou aqui, muda lá.
+        # Só ${ }: num texto que já tem um, o Datadog deixa os {{ }} sem preencher (desafio 0052).
         { name = "message", value = jsonencode({
-          alerta     = "{{ Trigger.alerta }}"
-          titulo     = "{{ Source.monitor.name }}"
+          alerta     = "$${ Trigger.alerta }"
+          titulo     = "$${ Source.monitor.name }"
           estado     = "firing"
-          severidade = "{{ Trigger.severidade }}"
-          servico    = "{{ Trigger.servico }}"
+          severidade = "$${ Trigger.severidade }"
+          servico    = "$${ Trigger.servico }"
           inicio     = "$${ new Date().toISOString() }"
         }) },
       ]

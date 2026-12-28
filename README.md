@@ -86,7 +86,7 @@ Entre com o usuário `admin` e a senha do SSM. A senha fica fora de qualquer sta
 
 ### `datadog`
 
-O que existe dentro do Datadog, como código. Nada é feito à mão na interface, então uma conta nova se remonta sozinha ([ADR 0044](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0044-conta-do-datadog-trocavel.md)).
+O que existe dentro do Datadog, como código. Uma conta nova se remonta sozinha ([ADR 0044](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0044-conta-do-datadog-trocavel.md)), depois de um único passo à mão: liberar a Application key para criar workflows ([como fazer](#actions-api-access)).
 
 | Arquivo | O que faz |
 |---|---|
@@ -97,10 +97,11 @@ O que existe dentro do Datadog, como código. Nada é feito à mão na interface
 | `monitors-watchdog.tf` | A IA do Datadog, em 2 monitores que avisam sem chamar: um escuta as versões que ela marca como defeituosas, e o outro, o que foge do normal em erro, latência e logs ([ADR 0089](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0089-ia-do-datadog-vigia-deploys-e-logs.md)) |
 | `slack.tf` | O webhook que leva as mensagens ao canal `#alertas` do Slack, e o texto que chega lá. O endereço vem do Secrets Manager e fica no state, porque o recurso não aceita `ephemeral` ([ADR 0093](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0093-datadog-chega-ao-slack-por-webhook.md)) |
 | `pagerduty.tf` | Três webhooks: dois abrem o incidente no PagerDuty, um por nível, e o terceiro fecha. É daqui que sai o trecho da mensagem que chama cada um ([ADR 0095](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0095-datadog-abre-e-fecha-incidente-por-webhook.md)) |
+| `aiops.tf` | O workflow que leva cada alerta SEV1 e SEV2 ao tópico que liga o `aiops-service`, e a role que o Datadog assume na AWS para publicar só nele. É a única coisa que esta stage cria na AWS ([ADR 0100](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0100-o-alerta-acorda-a-ia-por-sns-sqs-e-keda.md)) |
 | `locals.tf` | Os limiares, a janela de cada serviço, o nível de cada alerta e as tags comuns. Para mudar um limiar ou um nível, mude só aqui ([ADRs 0078](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0078-limiares-dos-doze-monitores.md), [0079](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0079-janela-maior-com-pouco-trafego-e-carencia-na-subida.md) e [0088](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0088-trafego-sintetico-sobe-para-5-por-segundo.md)) |
 | `providers.tf` | Lê a conta no Secrets Manager com `ephemeral`: as keys não vão para o state nem para o plan ([ADR 0069](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0069-terraform-do-datadog-le-as-keys-da-aws.md)) |
 
-**Quem toca:** o nível de cada alerta, de SEV1 a SEV4, está na [ADR 0084](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0084-severidade-por-impacto-e-urgencia.md). SEV1 e SEV2 abrem um incidente no PagerDuty, que faz o celular tocar, e a volta ao normal o fecha. Aqui são 7 situações, em 6 monitores ([ADR 0094](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0094-pagerduty-recebe-so-o-que-toca.md)). No canal `#alertas` do Slack chega tudo, de qualquer nível, quando dispara e quando volta. Só os dois monitores do alerta composto não escrevem lá: a falha que ele acusa já chega pelo monitor de falhas no processamento.
+**Quem toca:** o nível de cada alerta, de SEV1 a SEV4, está na [ADR 0084](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0084-severidade-por-impacto-e-urgencia.md). SEV1 e SEV2 abrem um incidente no PagerDuty, que faz o celular tocar, e a volta ao normal o fecha. Aqui são 7 situações, em 6 monitores ([ADR 0094](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0094-pagerduty-recebe-so-o-que-toca.md)), as mesmas que acordam o `aiops-service`. No canal `#alertas` do Slack chega tudo, de qualquer nível, quando dispara e quando volta. Só os dois monitores do alerta composto não escrevem lá: a falha que ele acusa já chega pelo monitor de falhas no processamento.
 
 **Mudar um monitor:** abra o PR com o ambiente ligado. O plan lê a conta e valida a consulta no Datadog, e isso só funciona enquanto a `infra` existe ([ADR 0071](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0071-plan-do-datadog-com-a-permissao-que-ja-existe.md)).
 
@@ -212,6 +213,9 @@ A divisão é por tema: a plataforma AWS fica no `IaC — Foundation`; as ferram
 - O token do PagerDuty também é testado antes. Se não passa, o job só avisa e segue: o PagerDuty fora do ar não pode segurar os monitores
 - O Datadog fora do ar não trava o apply da `foundation`, que está em outro workflow, nem segura o ambiente: a `datadog` é a última da cadeia
 - O nome de um secret não pode começar com `GITHUB_`: o GitHub recusa
+
+<a id="actions-api-access"></a>
+**A cada conta nova do Datadog:** antes de aplicar, libere a Application key em *Organization Settings → Application Keys → a chave → Actions API Access → Enable*. Por padrão, uma key não cria workflow nem conexão. Sem esse passo, a `datadog` falha, e a maioria dos monitores não nasce.
 
 ## Liberar o seu IP
 

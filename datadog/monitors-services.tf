@@ -44,6 +44,7 @@ resource "datadog_monitor" "erros" {
 
     ${local.slack}
     ${local.chama["erros/${each.key}"]}
+    ${local.analisa["erros/${each.key}"]}
   EOT
 
   tags = concat(local.tags, ["service:${each.key}", "signal:errors"])
@@ -88,6 +89,7 @@ resource "datadog_monitor" "latencia" {
 
     ${local.slack}
     ${local.chama["latencia/${each.key}"]}
+    ${local.analisa["latencia/${each.key}"]}
   EOT
 
   tags = concat(local.tags, ["service:${each.key}", "signal:latency"])

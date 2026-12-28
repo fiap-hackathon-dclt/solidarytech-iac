@@ -68,6 +68,7 @@ resource "datadog_monitor" "fila_envio" {
 
     ${local.slack}
     ${local.chama.fila_envio}
+    ${local.analisa.fila_envio}
   EOT
 
   tags = concat(local.tags, ["service:donation-service", "signal:errors"])

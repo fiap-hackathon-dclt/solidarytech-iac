@@ -28,6 +28,7 @@ resource "datadog_monitor" "queda_total" {
     5. Tudo de pé: veja no log do Collector se o envio ao Datadog falha, por saída de rede ou por API key.
 
     ${local.abre.SEV1}
+    ${local.workflow}(alerta="queda_total", severidade="SEV1", servico="cluster")
     {{/is_no_data}}
     {{#is_no_data_recovery}}
     O cluster voltou a mandar métricas ao Datadog.

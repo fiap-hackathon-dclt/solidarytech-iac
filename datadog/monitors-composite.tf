@@ -49,6 +49,7 @@ resource "datadog_monitor" "fila_processamento_filho" {
     {{/is_recovery}}
 
     ${local.chama.fila_processamento}
+    ${local.analisa.fila_processamento}
   EOT
 
   tags = concat(local.tags, ["service:analytics-service", "signal:errors"])

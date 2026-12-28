@@ -1,0 +1,362 @@
+{
+  "title": "[prod] donation-service: o que está quebrando agora",
+  "description": "Uma tela para acompanhar um incidente, lida de cima para baixo. O SLO e o budget ficam no Grafana.",
+  "layout_type": "ordered",
+  "reflow_type": "fixed",
+  "template_variables": [],
+  "notify_list": [],
+  "tags": [],
+  "widgets": [
+    {
+      "layout": { "x": 0, "y": 0, "width": 12, "height": 4 },
+      "definition": {
+        "type": "group",
+        "layout_type": "ordered",
+        "title": "1. Quebrou?",
+        "background_color": "vivid_blue",
+        "show_title": true,
+        "widgets": [
+          {
+            "layout": { "x": 0, "y": 0, "width": 2, "height": 3 },
+            "definition": {
+              "type": "query_value",
+              "title": "Taxa de erro (5 min)",
+              "time": { "live_span": "5m" },
+              "autoscale": false,
+              "precision": 1,
+              "custom_unit": "%",
+              "requests": [
+                {
+                  "response_format": "scalar",
+                  "queries": [
+                    { "name": "erros", "data_source": "metrics", "aggregator": "sum", "query": "sum:trace.http.server.request.errors{service:donation-service,env:prod}.as_count()" },
+                    { "name": "total", "data_source": "metrics", "aggregator": "sum", "query": "sum:trace.http.server.request.hits{service:donation-service,env:prod}.as_count()" }
+                  ],
+                  "formulas": [{ "formula": "default_zero(erros) / total * 100" }],
+                  "conditional_formats": [
+                    { "comparator": ">", "value": 10, "palette": "white_on_red" },
+                    { "comparator": ">", "value": 5, "palette": "white_on_yellow" },
+                    { "comparator": "<=", "value": 5, "palette": "white_on_green" }
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "layout": { "x": 2, "y": 0, "width": 2, "height": 3 },
+            "definition": {
+              "type": "query_value",
+              "title": "Respostas com erro (período da tela)",
+              "autoscale": false,
+              "precision": 0,
+              "requests": [
+                {
+                  "response_format": "scalar",
+                  "queries": [
+                    { "name": "erros", "data_source": "metrics", "aggregator": "sum", "query": "sum:trace.http.server.request.errors{service:donation-service,env:prod}.as_count()" },
+                    { "name": "total", "data_source": "metrics", "aggregator": "sum", "query": "sum:trace.http.server.request.hits{service:donation-service,env:prod}.as_count()" }
+                  ],
+                  "formulas": [{ "formula": "erros + total * 0" }]
+                }
+              ]
+            }
+          },
+          {
+            "layout": { "x": 4, "y": 0, "width": 2, "height": 3 },
+            "definition": {
+              "type": "query_value",
+              "title": "Latência p95 (5 min)",
+              "time": { "live_span": "5m" },
+              "autoscale": true,
+              "precision": 1,
+              "requests": [
+                {
+                  "response_format": "scalar",
+                  "queries": [
+                    { "name": "p95", "data_source": "metrics", "aggregator": "percentile", "query": "p95:trace.http.server.request{service:donation-service,env:prod}" }
+                  ],
+                  "formulas": [{ "formula": "p95" }],
+                  "conditional_formats": [
+                    { "comparator": ">", "value": 0.5, "palette": "white_on_red" },
+                    { "comparator": ">", "value": 0.25, "palette": "white_on_yellow" },
+                    { "comparator": "<=", "value": 0.25, "palette": "white_on_green" }
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "layout": { "x": 6, "y": 0, "width": 2, "height": 3 },
+            "definition": {
+              "type": "query_value",
+              "title": "Doações aceitas por minuto (média de 5 min)",
+              "time": { "live_span": "5m" },
+              "autoscale": false,
+              "precision": 0,
+              "requests": [
+                {
+                  "response_format": "scalar",
+                  "queries": [
+                    { "name": "aceitas", "data_source": "metrics", "aggregator": "sum", "query": "sum:trace.http.server.request.hits.by_http_status{service:donation-service,env:prod,resource_name:post_/donations,http.status_code:201}.as_count()" }
+                  ],
+                  "formulas": [{ "formula": "default_zero(aceitas) / 5" }]
+                }
+              ]
+            }
+          },
+          {
+            "layout": { "x": 8, "y": 0, "width": 4, "height": 3 },
+            "definition": {
+              "type": "manage_status",
+              "title": "Monitores",
+              "query": "tag:\"project:solidarytech\"",
+              "sort": "status,asc",
+              "summary_type": "monitors",
+              "display_format": "countsAndList",
+              "color_preference": "text",
+              "hide_zero_counts": true,
+              "show_last_triggered": true,
+              "show_priority": false
+            }
+          }
+        ]
+      }
+    },
+    {
+      "layout": { "x": 0, "y": 4, "width": 12, "height": 5 },
+      "definition": {
+        "type": "group",
+        "layout_type": "ordered",
+        "title": "2. Desde quando?",
+        "background_color": "vivid_blue",
+        "show_title": true,
+        "widgets": [
+          {
+            "layout": { "x": 0, "y": 0, "width": 6, "height": 4 },
+            "definition": {
+              "type": "timeseries",
+              "title": "Taxa de erro (%), na mesma janela de 5 min do alerta",
+              "show_legend": false,
+              "yaxis": { "scale": "linear", "min": "0", "max": "auto", "include_zero": true },
+              "markers": [
+                { "value": "y = 5", "display_type": "warning dashed", "label": "SEV2: 5%" },
+                { "value": "y = 10", "display_type": "error dashed", "label": "SEV1: 10%" }
+              ],
+              "requests": [
+                {
+                  "response_format": "timeseries",
+                  "display_type": "line",
+                  "style": { "palette": "red", "line_type": "solid", "line_width": "thick" },
+                  "queries": [
+                    { "name": "erros", "data_source": "metrics", "query": "sum:trace.http.server.request.errors{service:donation-service,env:prod}.as_count().rollup(sum, 60)" },
+                    { "name": "total", "data_source": "metrics", "query": "sum:trace.http.server.request.hits{service:donation-service,env:prod}.as_count().rollup(sum, 60)" }
+                  ],
+                  "formulas": [
+                    { "alias": "taxa de erro", "formula": "moving_rollup(default_zero(erros), 300, 'sum') / moving_rollup(total, 300, 'sum') * 100" }
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "layout": { "x": 6, "y": 0, "width": 6, "height": 4 },
+            "definition": {
+              "type": "timeseries",
+              "title": "Respostas por minuto, por código",
+              "show_legend": true,
+              "legend_layout": "horizontal",
+              "legend_columns": ["sum"],
+              "requests": [
+                {
+                  "response_format": "timeseries",
+                  "display_type": "bars",
+                  "style": { "palette": "semantic" },
+                  "queries": [
+                    { "name": "respostas", "data_source": "metrics", "query": "sum:trace.http.server.request.hits.by_http_status{service:donation-service,env:prod} by {http.status_code}.as_count().rollup(sum, 60)" }
+                  ],
+                  "formulas": [{ "formula": "respostas" }]
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "layout": { "x": 0, "y": 9, "width": 12, "height": 4 },
+      "definition": {
+        "type": "group",
+        "layout_type": "ordered",
+        "title": "3. Onde?",
+        "background_color": "vivid_blue",
+        "show_title": true,
+        "widgets": [
+          {
+            "layout": { "x": 0, "y": 0, "width": 6, "height": 3 },
+            "definition": {
+              "type": "query_table",
+              "title": "Rotas do donation-service (5 min)",
+              "time": { "live_span": "5m" },
+              "has_search_bar": "never",
+              "requests": [
+                {
+                  "response_format": "scalar",
+                  "queries": [
+                    { "name": "total", "data_source": "metrics", "aggregator": "sum", "query": "sum:trace.http.server.request.hits{service:donation-service,env:prod} by {resource_name}.as_count()" },
+                    { "name": "erros", "data_source": "metrics", "aggregator": "sum", "query": "sum:trace.http.server.request.errors{service:donation-service,env:prod} by {resource_name}.as_count()" },
+                    { "name": "p95", "data_source": "metrics", "aggregator": "percentile", "query": "p95:trace.http.server.request{service:donation-service,env:prod} by {resource_name}" }
+                  ],
+                  "formulas": [
+                    { "alias": "pedidos", "formula": "total" },
+                    { "alias": "com erro", "formula": "erros + total * 0" },
+                    {
+                      "alias": "% de erro",
+                      "formula": "erros / total * 100",
+                      "conditional_formats": [
+                        { "comparator": ">", "value": 10, "palette": "white_on_red" },
+                        { "comparator": ">", "value": 5, "palette": "white_on_yellow" }
+                      ]
+                    },
+                    { "alias": "p95", "formula": "p95" }
+                  ],
+                  "sort": { "count": 10, "order_by": [{ "type": "formula", "index": 2, "order": "desc" }] }
+                }
+              ]
+            }
+          },
+          {
+            "layout": { "x": 6, "y": 0, "width": 6, "height": 3 },
+            "definition": {
+              "type": "query_table",
+              "title": "Os 4 serviços (5 min)",
+              "time": { "live_span": "5m" },
+              "has_search_bar": "never",
+              "requests": [
+                {
+                  "response_format": "scalar",
+                  "queries": [
+                    { "name": "total", "data_source": "metrics", "aggregator": "sum", "query": "sum:trace.http.server.request.hits{env:prod} by {service}.as_count()" },
+                    { "name": "erros", "data_source": "metrics", "aggregator": "sum", "query": "sum:trace.http.server.request.errors{env:prod} by {service}.as_count()" },
+                    { "name": "p95", "data_source": "metrics", "aggregator": "percentile", "query": "p95:trace.http.server.request{env:prod} by {service}" }
+                  ],
+                  "formulas": [
+                    { "alias": "pedidos", "formula": "total" },
+                    { "alias": "com erro", "formula": "erros + total * 0" },
+                    {
+                      "alias": "% de erro",
+                      "formula": "erros / total * 100",
+                      "conditional_formats": [
+                        { "comparator": ">", "value": 10, "palette": "white_on_red" },
+                        { "comparator": ">", "value": 5, "palette": "white_on_yellow" }
+                      ]
+                    },
+                    { "alias": "p95", "formula": "p95" }
+                  ],
+                  "sort": { "count": 10, "order_by": [{ "type": "formula", "index": 2, "order": "desc" }] }
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "layout": { "x": 0, "y": 13, "width": 12, "height": 5 },
+      "definition": {
+        "type": "group",
+        "layout_type": "ordered",
+        "title": "4. Por quê?",
+        "background_color": "vivid_blue",
+        "show_title": true,
+        "widgets": [
+          {
+            "layout": { "x": 0, "y": 0, "width": 8, "height": 4 },
+            "definition": {
+              "type": "list_stream",
+              "title": "Logs de erro, dos 4 serviços",
+              "requests": [
+                {
+                  "response_format": "event_list",
+                  "columns": [
+                    { "field": "status_line", "width": "auto" },
+                    { "field": "timestamp", "width": "auto" },
+                    { "field": "service", "width": "auto" },
+                    { "field": "content", "width": "auto" },
+                    { "field": "@exception.message", "width": "full" }
+                  ],
+                  "query": {
+                    "data_source": "logs_stream",
+                    "query_string": "env:prod status:error",
+                    "indexes": [],
+                    "sort": { "column": "timestamp", "order": "desc" }
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "layout": { "x": 8, "y": 0, "width": 4, "height": 4 },
+            "definition": {
+              "type": "timeseries",
+              "title": "Versão da imagem (mudança de configuração não aparece)",
+              "show_legend": true,
+              "legend_layout": "vertical",
+              "legend_columns": ["sum"],
+              "requests": [
+                {
+                  "response_format": "timeseries",
+                  "display_type": "bars",
+                  "style": { "palette": "datadog16" },
+                  "queries": [
+                    { "name": "respostas", "data_source": "metrics", "query": "sum:trace.http.server.request.hits{service:donation-service,env:prod} by {version}.as_count().rollup(sum, 60)" }
+                  ],
+                  "formulas": [{ "formula": "respostas" }]
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "layout": { "x": 0, "y": 18, "width": 12, "height": 4 },
+      "definition": {
+        "type": "group",
+        "layout_type": "ordered",
+        "title": "5. Espalhou?",
+        "background_color": "vivid_blue",
+        "show_title": true,
+        "widgets": [
+          {
+            "layout": { "x": 0, "y": 0, "width": 12, "height": 3 },
+            "definition": {
+              "type": "timeseries",
+              "title": "Fila de doações, por minuto",
+              "show_legend": true,
+              "legend_layout": "horizontal",
+              "legend_columns": ["sum"],
+              "requests": [
+                {
+                  "response_format": "timeseries",
+                  "display_type": "line",
+                  "queries": [
+                    { "name": "publicadas", "data_source": "metrics", "query": "sum:trace.Producer.hits{service:donation-service,env:prod}.as_count().rollup(sum, 60)" },
+                    { "name": "falhas_envio", "data_source": "metrics", "query": "sum:trace.Producer.errors{service:donation-service,env:prod}.as_count().rollup(sum, 60)" },
+                    { "name": "processadas", "data_source": "metrics", "query": "sum:trace.Consumer.hits{service:analytics-service,env:prod}.as_count().rollup(sum, 60)" },
+                    { "name": "falhas_processo", "data_source": "metrics", "query": "sum:trace.Consumer.errors{service:analytics-service,env:prod}.as_count().rollup(sum, 60)" }
+                  ],
+                  "formulas": [
+                    { "alias": "publicadas", "formula": "publicadas - default_zero(falhas_envio)", "style": { "palette": "datadog16", "palette_index": 0 } },
+                    { "alias": "processadas", "formula": "processadas - default_zero(falhas_processo)", "style": { "palette": "datadog16", "palette_index": 3 } },
+                    { "alias": "falhas no envio", "formula": "default_zero(falhas_envio)", "style": { "palette": "red", "palette_index": 5 } },
+                    { "alias": "falhas no processamento", "formula": "default_zero(falhas_processo)", "style": { "palette": "orange", "palette_index": 3 } }
+                  ]
+                }
+              ]
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -1,6 +1,6 @@
-name: IaC — Apply (infra → addons → datadog)
+name: IaC — Apply (infra → addons e datadog)
 
-# A cadeia que sobe e desce junta: cada stage é um job, encadeado com needs.
+# A cadeia que sobe e desce junta: cada stage é um job, e a addons e a datadog rodam juntas, depois da infra.
 # A foundation tem workflow próprio: um merge só nela não pode recriar a cadeia derrubada.
 # datadog/** fica fora do filtro: uma mudança só de monitor não pode subir o ambiente (ADR 0070).
 on:
@@ -74,9 +74,10 @@ jobs:
     secrets:
       aws-oidc-role-arn: ${{ vars.AWS_IAC_APPLY_ROLE_ARN }}
 
-  # Por último: uma falha no Datadog não segura o ambiente. Fila comum com o IaC — Observability (ADR 0070).
+  # Ao lado da addons: a chave que a IA usa tem de existir antes de o Argo CD pedir (ADR 0106). Uma falha aqui não para
+  # a addons. Fila comum com o IaC — Observability (ADR 0070).
   datadog:
-    needs: addons
+    needs: infra
     concurrency:
       group: iac-datadog
       cancel-in-progress: false

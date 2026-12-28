@@ -82,6 +82,19 @@ data "aws_iam_policy_document" "aiops_service" {
     actions   = ["dynamodb:GetItem", "dynamodb:Query", "dynamodb:PutItem", "dynamodb:UpdateItem"]
     resources = [data.aws_dynamodb_table.aiops.arn]
   }
+
+  # Para o que o código lê, estas duas ações não aceitam limite por recurso; as duas só leem.
+  statement {
+    sid       = "VeOQueMudouEAsMedidas"
+    actions   = ["cloudtrail:LookupEvents", "cloudwatch:GetMetricData"]
+    resources = ["*"]
+  }
+
+  statement {
+    sid       = "VeOEstadoDosBancos"
+    actions   = ["rds:DescribeDBInstances"]
+    resources = [for banco in module.rds : banco.db_instance_arn]
+  }
 }
 
 module "irsa_aiops_service" {

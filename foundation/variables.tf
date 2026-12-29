@@ -5,7 +5,7 @@ variable "region" {
 }
 
 variable "project" {
-  description = "Prefixo dos recursos: namespace do ECR, nome da role e do bucket de relatórios."
+  description = "Prefixo dos recursos: namespace do ECR, nome da role e do bucket do Thanos."
   type        = string
   default     = "solidarytech"
 }
@@ -66,11 +66,5 @@ variable "domain" {
 variable "hosts" {
   description = "Hosts expostos sob o domínio, um certificado para cada (ADR 0051)."
   type        = set(string)
-  default     = ["api", "grafana", "argocd", "defectdojo"]
-}
-
-variable "defectdojo_zone" {
-  description = "Zona do disco do DefectDojo: o banco dele só roda num nó desta zona (ADR 0111)."
-  type        = string
-  default     = "us-east-1b"
+  default     = ["api", "grafana", "argocd"]
 }

@@ -11,8 +11,6 @@ locals {
     "donations-dlq-url"               = { value = module.sqs_donations.dlq_url, description = "DLQ da fila de doações." }
     "volunteers-table"                = { value = module.dynamodb_volunteers.table_name, description = "Tabela do volunteer-service." }
     "analytics-table"                 = { value = module.dynamodb_analytics.table_name, description = "Tabela do analytics-service." }
-    "reports-bucket"                  = { value = module.s3_reports.bucket_id, description = "Bucket dos relatórios dos scanners (ADR 0019)." }
-    "reports-queue-url"               = { value = module.sqs_reports.queue_url, description = "Fila avisada a cada relatório novo." }
     "aiops-topic-arn"                 = { value = aws_sns_topic.aiops_alerts.arn, description = "Tópico em que o Grafana e o Datadog publicam os alertas graves (ADR 0100)." }
     "aiops-queue-url"                 = { value = module.sqs_aiops.queue_url, description = "Fila que o KEDA vigia para ligar o aiops-service." }
     "rds-ngo-secret-name"             = { value = module.rds_secret["ngo"].secret_name, description = "Segredo com a DATABASE_URL do ngo-service." }

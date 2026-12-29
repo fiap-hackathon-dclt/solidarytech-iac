@@ -41,7 +41,7 @@ gh api repos/fiap-hackathon-dclt/solidarytech-iac/actions/oidc/customization/sub
 
 Todos os recursos levam as tags `Project=SolidaryTech`, `Environment=Production`, `CostCenter=NGO-Core` e `ManagedBy=bootstrap-script`. O provedor OIDC é a exceção quando já existe: ele é compartilhado com outros projetos da conta, e o script não o altera.
 
-**Fica fora do script, de propósito:** os repositórios ECR, a role de CI dos microsserviços e o bucket de relatórios. Eles vivem no Terraform.
+**Fica fora do script, de propósito:** os repositórios ECR e a role de CI dos microsserviços. Eles vivem no Terraform.
 
 ## Como rodar
 

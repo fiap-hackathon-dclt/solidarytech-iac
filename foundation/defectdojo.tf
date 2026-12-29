@@ -1,8 +1,7 @@
 # O que o DefectDojo não pode perder no destroy: o disco do banco e as senhas gravadas nele (ADR 0111).
 locals {
-  # Os nomes que o chart procura e o tamanho de cada valor.
+  # Os nomes que o chart procura e o tamanho de cada valor. A senha do admin é digitada no GitHub (ADR 0114).
   defectdojo_credentials = {
-    DD_ADMIN_PASSWORD            = 32
     DD_SECRET_KEY                = 128
     DD_CREDENTIAL_AES_256_KEY    = 128
     METRICS_HTTP_AUTH_PASSWORD   = 32

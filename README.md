@@ -41,7 +41,7 @@ Cada stage é um diretório com state próprio, separado pelo ciclo de vida dos 
 | `allowlist.tf` | A prefix list `solidarytech-allowlist`, com até 20 entradas, que o Terraform cria sem gerir as entradas ([ADR 0053](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0053-allowlist-em-prefix-list-liberada-por-script.md)) |
 | `thanos.tf` | O bucket `solidarytech-thanos-<conta>` do histórico de métricas, que sobrevive ao destroy. Sem versionamento, que entra com a replicação na frente de DR. Os envios em partes abandonados por um destroy no meio somem em 7 dias ([ADR 0056](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0056-thanos-sem-disco-antes-do-slo.md)) |
 | `aiops.tf` | A tabela `SolidaryTechAIOps`, a memória do auxiliar de diagnóstico: o que já foi analisado, o gasto e cada passo da investigação. Cada linha leva o próprio prazo, em `expira_em` ([ADR 0102](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0102-a-ia-grava-cada-passo-e-o-portal-vem-depois.md)) |
-| `defectdojo.tf` | O que o DefectDojo não pode perder no destroy: o disco de 10 GB do banco, na `us-east-1b`, e as senhas, em `solidarytech/defectdojo/credentials`. O Terraform grava as senhas e não as guarda no state nem as lê de volta: a role do plan só lê segredos com a `infra` de pé. **As sete senhas têm uma versão só:** trocá-la geraria todas de novo, e o banco no disco continuaria com as antigas. O plan falha antes, e uma senha a mais vai em outro segredo ([ADR 0111](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0111-disco-e-senhas-do-defectdojo-fora-do-destroy.md)) |
+| `defectdojo.tf` | O que o DefectDojo não pode perder no destroy: o disco de 10 GB do banco, na `us-east-1b`, e as seis senhas que só as máquinas usam, em `solidarytech/defectdojo/credentials`. A do `admin` é [digitada por você](#segredos-que-você-digita). O Terraform grava as senhas e não as guarda no state nem as lê de volta: a role do plan só lê segredos com a `infra` de pé. **As seis têm uma versão só:** trocá-la geraria todas de novo, e o banco no disco continuaria com as antigas. O plan falha antes, e uma senha a mais vai em outro segredo ([ADR 0111](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0111-disco-e-senhas-do-defectdojo-fora-do-destroy.md)) |
 | `providers.tf` | As tags obrigatórias em `default_tags`, e o provider `github` com o token lido do SSM |
 
 ### `infra`
@@ -210,6 +210,7 @@ A divisão é por tema: a plataforma AWS fica no `IaC — Foundation`; as ferram
 |---|---|---|---|
 | Secret `TERRAFORM_GITHUB_TOKEN` | SSM `/solidarytech/github/terraform-token` | `IaC — Foundation` | O provider `github` da `foundation` |
 | Secret `ARGOCD_ADMIN_PASSWORD` | SSM `/solidarytech/argocd/admin-password` | `IaC — Foundation` | A stage `addons` |
+| Secret `DEFECTDOJO_ADMIN_PASSWORD` | Secrets Manager `solidarytech/defectdojo/admin`, com o usuário `admin` | `IaC — Foundation` | O DefectDojo e o importador dele, pelo External Secrets |
 | Secrets `DATADOG_API_KEY` e `DATADOG_APP_KEY`, e variable `DATADOG_SITE` | Secrets Manager `solidarytech/datadog/account`, os três juntos | `IaC — Observability` | O Collector, pelo External Secrets, sem a Application key; e a stage `datadog`, com as duas |
 | Secret `GRAFANA_ADMIN_PASSWORD` | Secrets Manager `solidarytech/grafana/admin`, com o usuário `admin` | `IaC — Observability` | O Grafana, pelo External Secrets |
 | Secret `SLACK_WEBHOOK_URL` | Secrets Manager `solidarytech/slack/webhook` | `IaC — Observability` | A stage `datadog`; e o Grafana, pelo External Secrets |
@@ -219,6 +220,7 @@ A divisão é por tema: a plataforma AWS fica no `IaC — Foundation`; as ferram
 **Para trocar um valor:** atualize o secret em *Settings → Environments → production* e rode o workflow que o grava, em Actions → *Run workflow*. Num trial novo do Datadog, é o `IaC — Observability`, com o ambiente desligado: assim, o destroy já apagou os monitores da conta antiga ([ADR 0070](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0070-stage-datadog-no-apply-e-no-observability.md)).
 
 - Secret vazio não apaga nada: o job avisa e mantém o valor atual
+- **A senha do DefectDojo só é lida na primeira instalação dele.** Depois ela fica no banco, que está no disco: para trocar, mude na tela do DefectDojo e aqui, senão o importador deixa de entrar
 - As duas keys do Datadog são validadas no site informado antes de serem gravadas: se uma não passa, a conta na AWS fica como está
 - O token do PagerDuty também é testado antes. Se não passa, o job só avisa e segue: o PagerDuty fora do ar não pode segurar os monitores
 - O Datadog fora do ar não trava o apply da `foundation`, que está em outro workflow, nem para a `addons`, que roda ao lado. Mas, sem a chave dos traces, o `aiops-service` não sobe até a `datadog` ser aplicada

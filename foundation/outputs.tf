@@ -27,3 +27,8 @@ output "thanos_bucket_name" {
   description = "Bucket do histórico do Thanos: vai na configuração de object storage do gitops (ADR 0056)."
   value       = module.s3_thanos.bucket_id
 }
+
+output "defectdojo_volume_id" {
+  description = "Disco do banco do DefectDojo: vai no PersistentVolume do gitops (ADR 0111)."
+  value       = aws_ebs_volume.defectdojo.id
+}

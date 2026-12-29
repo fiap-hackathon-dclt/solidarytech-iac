@@ -107,7 +107,7 @@ O que existe dentro do Datadog, como código. Uma conta nova se remonta sozinha 
 
 **Mudar um monitor:** abra o PR com o ambiente ligado. O plan lê a conta e valida a consulta no Datadog, e isso só funciona enquanto a `infra` existe ([ADR 0071](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0071-plan-do-datadog-com-a-permissao-que-ja-existe.md)).
 
-**Mudar o dashboard:** edite na tela do Datadog, exporte o JSON e troque o arquivo por PR, no mesmo dia. O destroy da noite apaga o dashboard, e a subida seguinte o recria do Git, com outro link. Qualquer apply da stage durante o dia também desfaz o que não foi exportado. Antes do commit:
+**Mudar o dashboard:** edite na tela do Datadog, exporte o JSON e troque o arquivo por PR, no mesmo dia. O Destroy do fim do dia apaga o dashboard, e a subida seguinte o recria do Git, com outro link. Qualquer apply da stage durante o dia também desfaz o que não foi exportado. Antes do commit:
 
 - Apague o `pause_auto_refresh` do export. No ToggleMaster, ele fez todo plan acusar uma mudança que não existia
 - Confira se não há e-mail no arquivo: `grep -nE '[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}' datadog/dashboards/*.json`
@@ -140,8 +140,7 @@ PR para a main ──▶ iac-plan.yml ──▶ terraform-plan (role solidarytec
 merge ─▶ iac-foundation.yml   secrets → foundation, no push em foundation/** ou pelo botão (vida longa)
 merge ─▶ iac-observability.yml secrets → pagerduty → datadog, no push em pagerduty/** ou datadog/**, ou pelo botão (a cada trial do Datadog)
 merge ─▶ iac-apply.yml        cadeia infra → addons e datadog, no push em infra/** ou addons/**, ou pelo botão
-botão ─▶ iac-destroy.yml      cadeia ao contrário: digitar DESTROY
-01:23 ─▶ iac-destroy.yml      todo dia, agendado, sem confirmação (e de novo às 02:47); só derruba até as 06:59
+botão ─▶ iac-destroy.yml      cadeia ao contrário: digitar DESTROY (nunca roda sozinho)
 ```
 
 É o desenho do ToggleMaster: um workflow por **ciclo de vida**, e não por stage. A cadeia que sobe e desce junta (`infra`, `addons` e `datadog`) fica num workflow só, encadeada com `needs:`. A `addons` e a `datadog` rodam juntas, depois da `infra`, para a chave que o `aiops-service` usa existir antes de o Argo CD pedir ([ADR 0106](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0106-datadog-ao-lado-da-addons.md)). A `foundation`, que nunca é destruída, fica num workflow próprio, como o `iac-bootstrap.yml` de lá. O filtro de caminho do GitHub vale para o workflow inteiro: no mesmo workflow, um merge só na `foundation` recriaria a cadeia derrubada.
@@ -155,7 +154,7 @@ Os workflows vivem no [`reusable-workflows`](https://github.com/fiap-hackathon-d
 **Subir e derrubar o ambiente:**
 - **Subir:** Actions → `IaC — Apply (infra → addons e datadog)` → *Run workflow*.
 - **Derrubar:** Actions → `IaC — Destroy (datadog → addons → infra)` → digite `DESTROY`. Sem aprovação ([ADR 0039](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0039-environment-production-sem-aprovacao.md)). Antes do destroy, o workflow apaga as Applications do Argo CD, os nós do Karpenter e os load balancers. Apagar as Applications desliga o Thanos Receive com calma: ele fecha e envia ao S3 o bloco aberto, e o PVC sai junto com o disco ([ADR 0057](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0057-thanos-receive-com-disco-e-desligamento-antes-do-destroy.md)). Depois do destroy, dois jobs limpam o que sobra fora do Terraform: um esvazia a allowlist, e o outro apaga os discos que o driver EBS CSI criou e que ficaram soltos (tag `ebs.csi.aws.com/cluster-name`, só os desanexados). O log deste último diz "Nenhum disco órfão" quando o caminho normal funcionou.
-- **Destroy agendado:** todo dia às 01:23 e de novo às 02:47 (Brasília), sem confirmação, como rede de segurança de custo. **O GitHub atrasa o agendado em horas, ou não o entrega** ([desafio 0021](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/desafios/0021-agendado-nunca-disparou-neste-repositorio.md)): em 04/12 ele chegou às 10:54 e derrubou o ambiente em uso. Por isso, **o agendado só derruba se chegar entre 00:00 e 06:59 em Brasília**; fora disso, termina com um aviso e o ambiente fica de pé ([ADR 0043](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0043-destroy-agendado-so-de-madrugada.md)). Como ele pode não chegar, derrube o ambiente à mão ao fim do dia. Fora do minuto cheio e duas vezes, porque o GitHub pode descartar um agendado nos horários de pico ([desafio 0018](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/desafios/0018-destroy-agendado-nao-rodou.md)). Com o ambiente já derrubado, ele termina sem nada a fazer: um job confere antes se o cluster existe, e a `addons`, que lê o cluster na configuração dos providers, é pulada.
+- **Só o botão derruba** ([ADR 0110](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0110-destroy-so-pelo-botao.md)): não há destroy agendado, e um ambiente esquecido fica no ar, e na conta, até alguém rodar o Destroy. Com o ambiente já derrubado, ele termina sem nada a fazer: um job confere antes se o cluster existe, e a `addons`, que lê o cluster na configuração dos providers, é pulada.
 - **Se só a `datadog` falhar no destroy,** a AWS é destruída do mesmo jeito, mas os monitores sobram e a execução termina em vermelho. Quando o Datadog responder, rode o Destroy de novo pelo botão.
 - **Os plans da `addons`, da `datadog` e da `pagerduty` não reprovam o PR** (`required: false`): com o ambiente derrubado, não há cluster para ler nem permissão para ler a conta do Datadog e as chaves do PagerDuty.
 - O apply e o destroy da cadeia dividem o mesmo grupo de concorrência e nunca rodam juntos. O job `datadog` tem uma fila própria, `iac-datadog`, dividida entre o Apply, o Observability e o Destroy.
@@ -165,7 +164,7 @@ O Trivy e o Checkov avaliam também o código dos módulos baixados, com os valo
 
 ### Environment `production`
 
-Todo job que **muda produção** declara o environment `production`: o apply de cada stage, o destroy, manual ou agendado, e os jobs `secrets` ([ADR 0042](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0042-environment-production-e-o-que-muda-producao.md)). Com isso:
+Todo job que **muda produção** declara o environment `production`: o apply de cada stage, o destroy e os jobs `secrets` ([ADR 0042](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0042-environment-production-e-o-que-muda-producao.md)). Com isso:
 
 - **A aba *Deployments* do repositório é o histórico das mudanças em produção:** cada apply e cada destroy, com quem disparou, quando, o commit e o link da execução
 - **Os secrets do environment só são lidos a partir da `main`:** a regra de branch barra o job de qualquer outra branch

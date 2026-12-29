@@ -7,12 +7,6 @@ on:
         description: 'Digite exatamente "DESTROY" para derrubar o ambiente'
         type: string
         required: true
-  # Rede de segurança de custo: 01:23 e 02:47 em Brasília (UTC-3, sem horário de verão).
-  # Fora do minuto cheio, e duas vezes: o GitHub pode descartar um agendado (desafio 0018).
-  # Com o ambiente já derrubado, o destroy termina sem nada a fazer.
-  schedule:
-    - cron: "23 4 * * *"
-    - cron: "47 5 * * *"
 
 permissions:
   id-token: write
@@ -27,36 +21,18 @@ jobs:
   guard:
     name: Confirmar
     runs-on: ubuntu-latest
-    outputs:
-      segue: ${{ steps.confirma.outputs.segue }}
     steps:
-      - id: confirma
-        env:
-          EVENT: ${{ github.event_name }}
+      - env:
           CONFIRM: ${{ inputs.confirm }}
         run: |
-          if [ "$EVENT" = "schedule" ]; then
-            # O GitHub chega a atrasar o agendado em horas (desafio 0021): fora da madrugada, não derruba.
-            HORA=$(TZ=America/Sao_Paulo date +%H)
-            if [ "$HORA" -lt 7 ]; then
-              echo "Disparo agendado às ${HORA}h em Brasília: segue sem confirmação."
-              echo "segue=true" >> "$GITHUB_OUTPUT"
-            else
-              echo "::notice::O agendado chegou às ${HORA}h em Brasília, fora da madrugada: o ambiente fica de pé."
-              echo "segue=false" >> "$GITHUB_OUTPUT"
-            fi
-            exit 0
-          fi
           if [ "$CONFIRM" != "DESTROY" ]; then
             echo "Abortado: o texto precisa ser exatamente DESTROY."
             exit 1
           fi
-          echo "segue=true" >> "$GITHUB_OUTPUT"
 
   # Cai primeiro: com o cluster no chão, o monitor de queda total daria alarme falso (ADR 0065).
   datadog:
     needs: guard
-    if: needs.guard.outputs.segue == 'true'
     concurrency:
       group: iac-datadog
       cancel-in-progress: false
@@ -71,11 +47,10 @@ jobs:
       aws-oidc-role-arn: ${{ vars.AWS_IAC_APPLY_ROLE_ARN }}
 
   # A addons lê o cluster na configuração dos providers: sem cluster, o destroy dela falharia.
-  # Com o ambiente já derrubado, como no agendado de toda noite, ela é pulada.
+  # Com o ambiente já derrubado, ela é pulada.
   cluster:
     name: Cluster existe?
     needs: guard
-    if: needs.guard.outputs.segue == 'true'
     runs-on: ubuntu-latest
     outputs:
       existe: ${{ steps.check.outputs.existe }}
@@ -94,7 +69,7 @@ jobs:
           fi
 
   # O eks-cleanup fica no primeiro da cadeia: remove o que os controllers criaram fora do state.
-  # O environment registra a mudança em produção; sem aprovação, também no agendado (ADR 0042).
+  # O environment registra a mudança em produção; sem aprovação (ADR 0042).
   # !cancelled(): sem ele, uma falha do datadog pularia a addons, e a infra cairia com ela no ar.
   addons:
     needs: [cluster, datadog]
@@ -129,7 +104,7 @@ jobs:
   allowlist:
     name: Esvaziar a allowlist
     needs: [guard, infra]
-    if: ${{ !cancelled() && needs.guard.outputs.segue == 'true' }}
+    if: ${{ !cancelled() && needs.guard.result == 'success' }}
     runs-on: ubuntu-latest
     environment: production
     steps:
@@ -160,7 +135,7 @@ jobs:
   ebs-orfaos:
     name: Apagar discos órfãos do EBS CSI
     needs: [guard, infra]
-    if: ${{ !cancelled() && needs.guard.outputs.segue == 'true' }}
+    if: ${{ !cancelled() && needs.guard.result == 'success' }}
     runs-on: ubuntu-latest
     environment: production
     steps:

@@ -70,7 +70,7 @@ data "aws_iam_policy_document" "keda" {
   statement {
     sid       = "TamanhoDasFilas"
     actions   = ["sqs:GetQueueAttributes"]
-    resources = [module.sqs_donations.queue_arn, module.sqs_reports.queue_arn, module.sqs_aiops.queue_arn]
+    resources = [module.sqs_donations.queue_arn, module.sqs_aiops.queue_arn]
   }
 }
 

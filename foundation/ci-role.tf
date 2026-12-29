@@ -8,9 +8,6 @@ data "aws_iam_openid_connect_provider" "github" {
 locals {
   ci_role_name = "${var.project}-ci-microservices"
 
-  # Criado depois, na stage infra (ADR 0019); o nome é previsível.
-  reports_bucket = "${var.project}-scan-reports-${data.aws_caller_identity.current.account_id}"
-
   # Gerado pelo bootstrap (ADR 0035).
   deploy_key_parameter_arn = "arn:aws:ssm:${var.region}:${data.aws_caller_identity.current.account_id}:parameter${var.gitops_deploy_key_parameter}"
 }
@@ -36,7 +33,7 @@ data "aws_iam_policy_document" "ci_assume" {
       values   = ["sts.amazonaws.com"]
     }
 
-    # Só o push na main publica imagem e envia relatório. A sub traz os IDs (desafio 0012).
+    # Só o push na main publica imagem. A sub traz os IDs (desafio 0012).
     condition {
       test     = "StringEquals"
       variable = "token.actions.githubusercontent.com:sub"
@@ -71,20 +68,6 @@ data "aws_iam_policy_document" "ci" {
   }
 
   statement {
-    sid       = "RelatoriosDeScan"
-    effect    = "Allow"
-    actions   = ["s3:PutObject"]
-    resources = ["arn:aws:s3:::${local.reports_bucket}/${var.microservices_repo}/*"]
-
-    # O nome do bucket fica livre depois do destroy: só vale se ele for desta conta.
-    condition {
-      test     = "StringEquals"
-      variable = "aws:ResourceAccount"
-      values   = [data.aws_caller_identity.current.account_id]
-    }
-  }
-
-  statement {
     sid       = "DeployKeyDoGitops"
     effect    = "Allow"
     actions   = ["ssm:GetParameter"]
@@ -108,7 +91,7 @@ data "aws_iam_policy_document" "ci" {
 
 resource "aws_iam_role" "ci" {
   name               = local.ci_role_name
-  description        = "OIDC role for ${var.microservices_repo} CI and CD: ECR push, scan reports and GitOps deploy key"
+  description        = "OIDC role for ${var.microservices_repo} CI and CD: ECR push and GitOps deploy key"
   assume_role_policy = data.aws_iam_policy_document.ci_assume.json
 }
 

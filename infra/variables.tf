@@ -91,12 +91,6 @@ variable "rds_allocated_storage" {
   default     = 20
 }
 
-variable "reports_retention_days" {
-  description = "Dias até apagar os relatórios dos scanners."
-  type        = number
-  default     = 30
-}
-
 # ── Exposição ─────────────────────────────────────────────────────────────────
 
 variable "domain" {

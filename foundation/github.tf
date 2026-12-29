@@ -11,3 +11,10 @@ resource "github_actions_variable" "ecr_registry" {
   variable_name = "ECR_REGISTRY"
   value         = module.ecr.registry_url
 }
+
+# As esteiras dos serviços gravam aqui os relatórios que vão para o DefectDojo.
+resource "github_actions_variable" "reports_bucket" {
+  repository    = var.microservices_repo
+  variable_name = "REPORTS_BUCKET"
+  value         = local.reports_bucket
+}

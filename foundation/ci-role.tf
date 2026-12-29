@@ -75,6 +75,13 @@ data "aws_iam_policy_document" "ci" {
     effect    = "Allow"
     actions   = ["s3:PutObject"]
     resources = ["arn:aws:s3:::${local.reports_bucket}/${var.microservices_repo}/*"]
+
+    # O nome do bucket fica livre depois do destroy: só vale se ele for desta conta.
+    condition {
+      test     = "StringEquals"
+      variable = "aws:ResourceAccount"
+      values   = [data.aws_caller_identity.current.account_id]
+    }
   }
 
   statement {

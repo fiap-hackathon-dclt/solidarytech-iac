@@ -86,3 +86,35 @@ module "irsa_defectdojo_importer" {
   create_ssm_parameter = true
   ssm_parameter_name   = "${local.ssm_prefix}/irsa/defectdojo-importer-role-arn"
 }
+
+# O CronJob que reescaneia as imagens em produção só baixa imagem (ADR 0115).
+data "aws_iam_policy_document" "defectdojo_scanner" {
+  # O login no registry não aceita recurso específico.
+  statement {
+    sid       = "LoginNoRegistry"
+    actions   = ["ecr:GetAuthorizationToken"]
+    resources = ["*"]
+  }
+
+  statement {
+    sid       = "BaixaImagens"
+    actions   = ["ecr:BatchGetImage", "ecr:GetDownloadUrlForLayer"]
+    resources = ["arn:aws:ecr:${var.region}:${local.account_id}:repository/${var.project}/*"]
+  }
+}
+
+module "irsa_defectdojo_scanner" {
+  source = "github.com/fiap-hackathon-dclt/terraform-aws-modules//iam-irsa?ref=v1.3.0"
+
+  name              = "role-eks-${var.project}-defectdojo-scanner"
+  oidc_provider_arn = module.eks.oidc_provider_arn
+  oidc_provider_url = module.eks.oidc_provider_url
+
+  namespace        = "defectdojo"
+  service_accounts = ["defectdojo-scanner"]
+
+  inline_policies = { app = data.aws_iam_policy_document.defectdojo_scanner.json }
+
+  create_ssm_parameter = true
+  ssm_parameter_name   = "${local.ssm_prefix}/irsa/defectdojo-scanner-role-arn"
+}

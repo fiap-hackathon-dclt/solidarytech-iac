@@ -30,6 +30,9 @@ module "sqs_reports" {
   name   = "${var.project}-scan-reports"
   policy = data.aws_iam_policy_document.reports_queue.json
 
+  # Maior que o activeDeadlineSeconds do importador, no gitops: senão o aviso reaparece no meio da importação.
+  visibility_timeout_seconds = 600
+
   receive_wait_time_seconds = 20
   create_dlq                = true
   max_receive_count         = 5
@@ -49,4 +52,37 @@ module "s3_reports" {
 
   # O S3 testa a fila ao configurar a notificação: a policy da fila precisa existir antes.
   depends_on = [module.sqs_reports]
+}
+
+# ── Permissões ────────────────────────────────────────────────────────────────
+
+# O importador lê o aviso e o relatório, e apaga o aviso depois que o DefectDojo aceita (ADR 0113).
+data "aws_iam_policy_document" "defectdojo_importer" {
+  statement {
+    sid       = "ConsomeAvisos"
+    actions   = ["sqs:ReceiveMessage", "sqs:DeleteMessage"]
+    resources = [module.sqs_reports.queue_arn]
+  }
+
+  statement {
+    sid       = "BaixaRelatorios"
+    actions   = ["s3:GetObject"]
+    resources = ["${module.s3_reports.bucket_arn}/*"]
+  }
+}
+
+module "irsa_defectdojo_importer" {
+  source = "github.com/fiap-hackathon-dclt/terraform-aws-modules//iam-irsa?ref=v1.3.0"
+
+  name              = "role-eks-${var.project}-defectdojo-importer"
+  oidc_provider_arn = module.eks.oidc_provider_arn
+  oidc_provider_url = module.eks.oidc_provider_url
+
+  namespace        = "defectdojo"
+  service_accounts = ["defectdojo-importer"]
+
+  inline_policies = { app = data.aws_iam_policy_document.defectdojo_importer.json }
+
+  create_ssm_parameter = true
+  ssm_parameter_name   = "${local.ssm_prefix}/irsa/defectdojo-importer-role-arn"
 }

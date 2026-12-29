@@ -1,5 +1,5 @@
 module "eks" {
-  source = "github.com/fiap-hackathon-dclt/terraform-aws-modules//eks?ref=v1.3.0"
+  source = "github.com/fiap-hackathon-dclt/terraform-aws-modules//eks?ref=v1.4.0"
 
   cluster_name    = local.cluster_name
   cluster_version = var.cluster_version
@@ -33,8 +33,9 @@ module "eks" {
   cluster_addons = {
     coredns    = {}
     kube-proxy = {}
-    # Prefixos /28 por interface: mais pods por nó sem trocar o tipo de instância.
+    # Prefixos /28: mais pods por nó. Nasce antes dos nós; depois, o limite ficaria em 29 (desafio 0055).
     vpc-cni = {
+      before_compute = true
       configuration_values = jsonencode({
         env = {
           ENABLE_PREFIX_DELEGATION = "true"

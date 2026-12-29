@@ -24,7 +24,7 @@ Cada stage é um diretório com state próprio, separado pelo ciclo de vida dos 
 
 | Stage | State | Ciclo de vida |
 |---|---|---|
-| [`foundation/`](foundation/) | `solidarytech/foundation.tfstate` | Vida longa: **nunca é destruída**. As imagens no ECR e a role de CI sobrevivem ao ciclo de sobe e derruba do ambiente |
+| [`foundation/`](foundation/) | `solidarytech/foundation.tfstate` | Vida longa: **nunca é destruída**. As imagens no ECR, a role de CI e o banco do DefectDojo sobrevivem ao ciclo de sobe e derruba do ambiente |
 | [`infra/`](infra/) | `solidarytech/infra.tfstate` | **Sobe e desce**: destruída quando o ambiente não está em uso. Os dados dos bancos não sobrevivem ao destroy |
 | [`addons/`](addons/) | `solidarytech/addons.tfstate` | **Sobe e desce junto com a `infra`**: aplicada logo depois dela, e destruída antes |
 | [`datadog/`](datadog/) | `solidarytech/datadog.tfstate` | **Sobe e desce com o ambiente**: aplicada ao lado da `addons` e destruída primeiro. Uma mudança só nela é aplicada pelo `IaC — Observability`, sem rodar o resto |
@@ -37,10 +37,11 @@ Cada stage é um diretório com state próprio, separado pelo ciclo de vida dos 
 | `ecr.tf` | `solidarytech/{ngo,donation,volunteer,analytics,aiops}-service`, `IMMUTABLE`, scan no push, sem tag expira em 7 dias, 30 imagens com tag por repositório |
 | `ci-role.tf` | `solidarytech-ci-microservices`: assumida só pelo push na `main` do `solidarytech-microservices`; push nos 5 repositórios, envio de relatórios ao bucket de scans e leitura da deploy key do GitOps no SSM. O `kms:Decrypt` vale só para esse parâmetro, pelo contexto de criptografia `PARAMETER_ARN` ([ADR 0035](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0035-cd-automatico-com-deploy-key-no-ssm.md)) |
 | `github.tf` | Variables `AWS_ROLE_ARN` e `ECR_REGISTRY` no `solidarytech-microservices`: o ARN da role acima e o endereço do registry, com que o CD monta a imagem |
-| `dns.tf` | A zona `solidarytech.vitaolabs.com.br` no Route 53, delegada pela Cloudflare, e um certificado do ACM por host (`api`, `grafana`, `argocd`), validado por DNS ([ADRs 0051](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0051-exposicao-com-dominio-e-allowlist.md) e [0052](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0052-dns-do-dominio-na-cloudflare.md)). E o registro SOA da zona, para o "não existe" do DNS durar 1 min, e não 15. Apagar o bloco dele não desfaz a mudança: para voltar, mude o `ttl` ([ADR 0086](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0086-carencia-na-sonda-e-nao-existe-mais-curto-no-dns.md)) |
+| `dns.tf` | A zona `solidarytech.vitaolabs.com.br` no Route 53, delegada pela Cloudflare, e um certificado do ACM por host (`api`, `grafana`, `argocd`, `defectdojo`), validado por DNS ([ADRs 0051](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0051-exposicao-com-dominio-e-allowlist.md) e [0052](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0052-dns-do-dominio-na-cloudflare.md)). E o registro SOA da zona, para o "não existe" do DNS durar 1 min, e não 15. Apagar o bloco dele não desfaz a mudança: para voltar, mude o `ttl` ([ADR 0086](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0086-carencia-na-sonda-e-nao-existe-mais-curto-no-dns.md)) |
 | `allowlist.tf` | A prefix list `solidarytech-allowlist`, com até 20 entradas, que o Terraform cria sem gerir as entradas ([ADR 0053](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0053-allowlist-em-prefix-list-liberada-por-script.md)) |
 | `thanos.tf` | O bucket `solidarytech-thanos-<conta>` do histórico de métricas, que sobrevive ao destroy. Sem versionamento, que entra com a replicação na frente de DR. Os envios em partes abandonados por um destroy no meio somem em 7 dias ([ADR 0056](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0056-thanos-sem-disco-antes-do-slo.md)) |
 | `aiops.tf` | A tabela `SolidaryTechAIOps`, a memória do auxiliar de diagnóstico: o que já foi analisado, o gasto e cada passo da investigação. Cada linha leva o próprio prazo, em `expira_em` ([ADR 0102](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0102-a-ia-grava-cada-passo-e-o-portal-vem-depois.md)) |
+| `defectdojo.tf` | O que o DefectDojo não pode perder no destroy: o disco de 10 GB do banco, na `us-east-1b`, e as seis senhas que só as máquinas usam, em `solidarytech/defectdojo/credentials`. A do `admin` é [digitada por você](#segredos-que-você-digita). O Terraform grava as senhas e não as guarda no state nem as lê de volta: a role do plan só lê segredos com a `infra` de pé. **As seis têm uma versão só:** trocá-la geraria todas de novo, e o banco no disco continuaria com as antigas. O plan falha antes, e uma senha a mais vai em outro segredo ([ADR 0111](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0111-disco-e-senhas-do-defectdojo-fora-do-destroy.md)) |
 | `providers.tf` | As tags obrigatórias em `default_tags`, e o provider `github` com o token lido do SSM |
 
 ### `infra`
@@ -209,6 +210,7 @@ A divisão é por tema: a plataforma AWS fica no `IaC — Foundation`; as ferram
 |---|---|---|---|
 | Secret `TERRAFORM_GITHUB_TOKEN` | SSM `/solidarytech/github/terraform-token` | `IaC — Foundation` | O provider `github` da `foundation` |
 | Secret `ARGOCD_ADMIN_PASSWORD` | SSM `/solidarytech/argocd/admin-password` | `IaC — Foundation` | A stage `addons` |
+| Secret `DEFECTDOJO_ADMIN_PASSWORD` | Secrets Manager `solidarytech/defectdojo/admin`, com o usuário `admin` | `IaC — Foundation` | O DefectDojo e o importador dele, pelo External Secrets |
 | Secrets `DATADOG_API_KEY` e `DATADOG_APP_KEY`, e variable `DATADOG_SITE` | Secrets Manager `solidarytech/datadog/account`, os três juntos | `IaC — Observability` | O Collector, pelo External Secrets, sem a Application key; e a stage `datadog`, com as duas |
 | Secret `GRAFANA_ADMIN_PASSWORD` | Secrets Manager `solidarytech/grafana/admin`, com o usuário `admin` | `IaC — Observability` | O Grafana, pelo External Secrets |
 | Secret `SLACK_WEBHOOK_URL` | Secrets Manager `solidarytech/slack/webhook` | `IaC — Observability` | A stage `datadog`; e o Grafana, pelo External Secrets |
@@ -218,6 +220,7 @@ A divisão é por tema: a plataforma AWS fica no `IaC — Foundation`; as ferram
 **Para trocar um valor:** atualize o secret em *Settings → Environments → production* e rode o workflow que o grava, em Actions → *Run workflow*. Num trial novo do Datadog, é o `IaC — Observability`, com o ambiente desligado: assim, o destroy já apagou os monitores da conta antiga ([ADR 0070](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0070-stage-datadog-no-apply-e-no-observability.md)).
 
 - Secret vazio não apaga nada: o job avisa e mantém o valor atual
+- **A senha do DefectDojo só é lida na primeira instalação dele.** Depois ela fica no banco, que está no disco: para trocar, mude na tela do DefectDojo e aqui, senão o importador deixa de entrar
 - As duas keys do Datadog são validadas no site informado antes de serem gravadas: se uma não passa, a conta na AWS fica como está
 - O token do PagerDuty também é testado antes. Se não passa, o job só avisa e segue: o PagerDuty fora do ar não pode segurar os monitores
 - O Datadog fora do ar não trava o apply da `foundation`, que está em outro workflow, nem para a `addons`, que roda ao lado. Mas, sem a chave dos traces, o `aiops-service` não sobe até a `datadog` ser aplicada

@@ -68,3 +68,9 @@ variable "hosts" {
   type        = set(string)
   default     = ["api", "grafana", "argocd"]
 }
+
+variable "credito_baixo_usd" {
+  description = "Saldo de crédito, em dólares, a partir do qual o aviso no Slack chama o canal. A folga cobre o gasto do dia, que a AWS mostra com atraso."
+  type        = number
+  default     = 20
+}

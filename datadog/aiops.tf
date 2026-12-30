@@ -108,7 +108,8 @@ resource "datadog_workflow_automation" "aiops" {
           estado     = "firing"
           severidade = "$${ Trigger.severidade }"
           servico    = "$${ Trigger.servico }"
-          inicio     = "$${ new Date().toISOString() }"
+          # A hora do aviso, e não a deste passo. Se ela faltar, vale a atual: uma data inválida pararia o passo.
+          inicio = "$${ new Date(Source.monitor.event.date_happened * 1000 || Date.now()).toISOString() }"
         }) },
       ]
     }]

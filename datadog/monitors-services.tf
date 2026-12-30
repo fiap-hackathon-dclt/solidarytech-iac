@@ -12,9 +12,11 @@ resource "datadog_monitor" "erros" {
     ) * 100 > ${local.limites.erros.critico}
   EOT
 
+  # O crítico só termina no limite do aviso: descer por SEV2 abria outro incidente na volta (desafio 0056).
   monitor_thresholds {
-    warning  = local.limites.erros.aviso
-    critical = local.limites.erros.critico
+    warning           = local.limites.erros.aviso
+    critical          = local.limites.erros.critico
+    critical_recovery = local.limites.erros.aviso
   }
 
   # Sem requisição, a taxa vale zero. A queda do cluster tem monitor próprio (ADR 0080).

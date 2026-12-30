@@ -50,6 +50,27 @@ jobs:
           grava /solidarytech/github/terraform-token "$TERRAFORM_GITHUB_TOKEN"
           grava /solidarytech/argocd/admin-password "$ARGOCD_ADMIN_PASSWORD"
 
+      - name: Webhook do Slack do canal de custo
+        env:
+          KMS_KEY: ${{ vars.TF_STATE_KMS_KEY_ARN }}
+          SLACK_WEBHOOK_CUSTO_URL: ${{ secrets.SLACK_WEBHOOK_CUSTO_URL }}
+        run: |
+          set -euo pipefail
+          PARAM=/solidarytech/slack/webhook-custo
+          if [ -z "$SLACK_WEBHOOK_CUSTO_URL" ]; then
+            GRAVADO=$(aws ssm describe-parameters --parameter-filters "Key=Name,Values=$PARAM" --query 'length(Parameters)' --output text)
+            if [ "$GRAVADO" = 0 ]; then echo "::warning::sem o SLACK_WEBHOOK_CUSTO_URL no GitHub nem na AWS, o aviso do crédito não chega ao Slack"
+            else echo "::notice::Slack: sem endereço no GitHub, mantido como está"; fi
+            exit 0
+          fi
+          # Um espaço ou uma quebra de linha a mais só apareceria quando o primeiro aviso não chegasse.
+          [[ "$SLACK_WEBHOOK_CUSTO_URL" =~ ^https://hooks\.slack\.com/services/[A-Za-z0-9/]+$ ]] \
+            || { echo "::error::o SLACK_WEBHOOK_CUSTO_URL não é o endereço de um webhook do Slack"; exit 1; }
+          aws ssm put-parameter --name "$PARAM" --type SecureString --key-id "$KMS_KEY" --value "$SLACK_WEBHOOK_CUSTO_URL" --overwrite >/dev/null
+          aws ssm add-tags-to-resource --resource-type Parameter --resource-id "$PARAM" \
+            --tags Key=Project,Value=SolidaryTech Key=Environment,Value=Production Key=CostCenter,Value=NGO-Core Key=ManagedBy,Value=iac-foundation
+          echo "$PARAM: gravado"
+
   # Sem destroy: a foundation sobrevive ao ciclo de sobe e derruba do ambiente.
   foundation:
     needs: secrets

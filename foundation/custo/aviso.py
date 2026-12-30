@@ -91,7 +91,7 @@ def linha_do_ambiente(ligado, falha):
     if falha:
         return f"Não consegui ver se há cluster no ar ({falha})."
     if ligado:
-        return f":bulb: O ambiente está *ligado*. Terminou por hoje? <{DESTROY}|Rode o Destroy>."
+        return f":bulb: O ambiente está *ligado*. Se ninguém está usando, <{DESTROY}|rode o Destroy>."
     # Só o cluster é consultado: um destroy pela metade pode ter deixado o resto de pé.
     return "Nenhum cluster no ar."
 

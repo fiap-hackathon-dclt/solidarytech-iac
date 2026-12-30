@@ -16,12 +16,12 @@ data "archive_file" "custo" {
 resource "aws_lambda_function" "custo" {
   #checkov:skip=CKV_AWS_117:fora da VPC, que é destruída com o ambiente
   #checkov:skip=CKV_AWS_115:a cota da conta é de 10 execuções, e não sobra para reservar
-  #checkov:skip=CKV_AWS_116:uma falha passageira se repõe na mensagem seguinte, em até 15 horas
+  #checkov:skip=CKV_AWS_116:a Lambda tenta mais duas vezes, e a mensagem seguinte sai em até 24 horas
   #checkov:skip=CKV_AWS_50:um código de três consultas não precisa de trace
   #checkov:skip=CKV_AWS_173:as variáveis não guardam segredo
   #checkov:skip=CKV_AWS_272:só a esteira publica, a partir da main
   function_name = local.custo_name
-  description   = "Saldo do crédito da AWS no Slack, três vezes por dia"
+  description   = "Saldo do crédito da AWS no Slack, uma vez por dia"
   role          = aws_iam_role.custo.arn
 
   runtime          = "python3.13"
@@ -116,7 +116,7 @@ resource "aws_scheduler_schedule" "custo" {
   name       = local.custo_name
   group_name = aws_scheduler_schedule_group.custo.name
 
-  schedule_expression          = "cron(0 9,15,18 * * ? *)"
+  schedule_expression          = "cron(0 8 * * ? *)"
   schedule_expression_timezone = "America/Sao_Paulo"
 
   flexible_time_window {

@@ -59,14 +59,7 @@ jobs:
       summary-extra: |
         #### Acessar o Argo CD
 
-        O `argocd-server` não é exposto: o acesso é por túnel.
-
-        ```bash
-        aws eks update-kubeconfig --name eks-solidarytech --region ${{ vars.AWS_REGION }}
-        kubectl port-forward svc/argocd-server -n argocd 8080:443
-        ```
-
-        Abra <https://localhost:8080> e aceite o certificado autoassinado. Usuário `admin`; a senha é a do secret `ARGOCD_ADMIN_PASSWORD` do environment `production`, com uma cópia no SSM:
+        Depois de liberar o seu IP com o `scripts/liberar-ip.sh`, abra <https://argocd.solidarytech.vitaolabs.com.br>. Usuário `admin`; a senha é a do secret `ARGOCD_ADMIN_PASSWORD` do environment `production`, com uma cópia no SSM:
 
         ```bash
         aws ssm get-parameter --name /solidarytech/argocd/admin-password --with-decryption --query Parameter.Value --output text

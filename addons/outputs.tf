@@ -1,5 +1,5 @@
 output "argocd_namespace" {
-  description = "Namespace do Argo CD. Acesso: kubectl port-forward svc/argocd-server -n argocd 8080:443."
+  description = "Namespace do Argo CD."
   value       = helm_release.argocd.namespace
 }
 

@@ -39,7 +39,7 @@ jobs:
         kubectl get nodes
         ```
 
-        Só os usuários de `admin_iam_arns` (em `infra/variables.tf`) e a role da esteira têm acesso.
+        Só os usuários de `admin_iam_users` (em `infra/variables.tf`) e a role da esteira têm acesso.
         Os identificadores desta stage estão no SSM, em `/solidarytech/iac/`.
 
         O ambiente não cai sozinho: para derrubar, rode o `IaC — Destroy` com `DESTROY`.

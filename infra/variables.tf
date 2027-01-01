@@ -38,13 +38,10 @@ variable "cluster_version" {
   default     = "1.37"
 }
 
-variable "admin_iam_arns" {
-  description = "Usuários IAM com acesso de admin ao cluster, além da role da esteira, que o cria."
+variable "admin_iam_users" {
+  description = "Usuários IAM desta conta com acesso de admin ao cluster, além da role da esteira, que o cria."
   type        = list(string)
-  default = [
-    "arn:aws:iam::762103020993:user/vitor.aws",
-    "arn:aws:iam::762103020993:user/quebradas",
-  ]
+  default     = ["vitor.prado"]
 }
 
 variable "node_instance_types" {

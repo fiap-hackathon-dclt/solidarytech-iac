@@ -47,8 +47,8 @@ module "eks" {
 
   access_entries = merge(
     {
-      for arn in var.admin_iam_arns : replace(arn, "/[^a-zA-Z0-9]/", "-") => {
-        principal_arn = arn
+      for user in var.admin_iam_users : user => {
+        principal_arn = "arn:aws:iam::${local.account_id}:user/${user}"
         policy_associations = {
           admin = {
             policy_arn = "arn:aws:eks::aws:cluster-access-policy/AmazonEKSClusterAdminPolicy"

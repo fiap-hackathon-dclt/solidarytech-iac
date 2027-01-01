@@ -57,18 +57,6 @@ resource "helm_release" "argocd" {
           "alb.ingress.kubernetes.io/healthcheck-path"            = "/healthz"
         }
       }
-      # Painel do Argo Rollouts dentro do Argo CD: o avulso não tem login.
-      volumes = [{
-        name = "extensions"
-        image = {
-          reference  = "ghcr.io/argoproj-labs/rollout-extension:v0.4.5@sha256:f476ff9686da980733c95e6d87e18d9c4957ed7d6f6a92ca77f03906c7d92f01"
-          pullPolicy = "IfNotPresent"
-        }
-      }]
-      volumeMounts = [{
-        name      = "extensions"
-        mountPath = "/tmp/extensions"
-      }]
     }
   })]
 

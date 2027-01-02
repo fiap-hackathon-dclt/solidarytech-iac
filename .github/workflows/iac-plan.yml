@@ -19,7 +19,7 @@ jobs:
   # O nome do job entra no nome dos checks exigidos pelo ruleset: não renomear.
   iac:
     name: iac
-    uses: fiap-hackathon-dclt/reusable-workflows/.github/workflows/terraform-plan.yml@v2.1.0
+    uses: fiap-hackathon-dclt/reusable-workflows/.github/workflows/terraform-plan.yml@v4.0.0
     with:
       # addons, datadog e pagerduty não reprovam o PR: com o ambiente derrubado, não há cluster nem leitura dos segredos.
       stages: '[{"stage":"foundation","required":true},{"stage":"infra","required":true},{"stage":"addons","required":false},{"stage":"datadog","required":false},{"stage":"pagerduty","required":false}]'

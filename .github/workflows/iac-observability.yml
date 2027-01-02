@@ -129,7 +129,7 @@ jobs:
   # Antes do Datadog: é aqui que nascem as chaves com que ele abre incidentes (ADR 0092).
   pagerduty:
     needs: secrets
-    uses: fiap-hackathon-dclt/reusable-workflows/.github/workflows/terraform-apply.yml@v2.1.0
+    uses: fiap-hackathon-dclt/reusable-workflows/.github/workflows/terraform-apply.yml@v4.0.0
     with:
       stage: pagerduty
       state-bucket-prefix: solidarytech-iac-tfstate
@@ -147,7 +147,7 @@ jobs:
     concurrency:
       group: iac-datadog
       cancel-in-progress: false
-    uses: fiap-hackathon-dclt/reusable-workflows/.github/workflows/terraform-apply.yml@v2.1.0
+    uses: fiap-hackathon-dclt/reusable-workflows/.github/workflows/terraform-apply.yml@v4.0.0
     with:
       stage: datadog
       state-bucket-prefix: solidarytech-iac-tfstate

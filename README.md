@@ -160,7 +160,7 @@ Os workflows vivem no [`reusable-workflows`](https://github.com/fiap-hackathon-d
 - **Se só a `datadog` falhar no destroy,** a AWS é destruída do mesmo jeito, mas os monitores sobram e a execução termina em vermelho. Quando o Datadog responder, rode o Destroy de novo pelo botão.
 - **Os plans da `addons`, da `datadog` e da `pagerduty` não reprovam o PR** (`required: false`): com o ambiente derrubado, não há cluster para ler nem permissão para ler a conta do Datadog e as chaves do PagerDuty.
 - O apply e o destroy da cadeia dividem o mesmo grupo de concorrência e nunca rodam juntos. O job `datadog` tem uma fila própria, `iac-datadog`, dividida entre o Apply, o Observability e o Destroy.
-- **Atenção:** com o ambiente derrubado, um merge que toque `infra/**` sobe tudo de novo.
+- **Atenção:** com o ambiente derrubado, um merge que toque `infra/**`, `addons/**` ou o `iac-apply.yml` sobe tudo de novo.
 
 O Trivy e o Checkov avaliam também o código dos módulos baixados, com os valores desta stage: a biblioteca não tem esteira própria ([desafio 0015](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/desafios/0015-codigo-dos-modulos-sem-scan.md)). O [`.checkov.yaml`](.checkov.yaml) só ganha exceção com o achado na mão e a justificativa escrita ao lado. A primeira foi a `CKV_TF_1`, que pede módulo por hash de commit: os módulos vêm por tag, e as tags do `terraform-aws-modules` são protegidas por ruleset contra mudança.
 

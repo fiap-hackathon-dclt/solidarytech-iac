@@ -42,6 +42,8 @@ Cada stage é um diretório com state próprio, separado pelo ciclo de vida dos 
 | `thanos.tf` | O bucket `solidarytech-thanos-<conta>` do histórico de métricas, que sobrevive ao destroy. Sem versionamento, que entra com a replicação na frente de DR. Os envios em partes abandonados por um destroy no meio somem em 7 dias ([ADR 0056](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0056-thanos-sem-disco-antes-do-slo.md)) |
 | `aiops.tf` | A tabela `SolidaryTechAIOps`, a memória do auxiliar de diagnóstico: o que já foi analisado, o gasto e cada passo da investigação. Cada linha leva o próprio prazo, em `expira_em` ([ADR 0102](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0102-a-ia-grava-cada-passo-e-o-portal-vem-depois.md)) |
 | `custo.tf` e `custo/aviso.py` | A Lambda que diz no canal `#custo`, às 8h, quanto crédito da AWS resta, o gasto por dia e se há cluster no ar. Abaixo de US$ 20 (`credito_baixo_usd`), chama o canal inteiro. Só lê e avisa: não desliga nada ([ADR 0119](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0119-aviso-diario-do-credito-da-aws-no-slack.md)) |
+| `tags-de-custo.tf` | Ativa `Project`, `Environment` e `CostCenter` no faturamento. Sem isso, o relatório de custo ignora as tags. Numa conta nova, a AWS leva até 24 h para conhecer as tags: se o apply falhar nelas, rode o `IaC — Foundation` de novo no dia seguinte |
+| `spot.tf` | A role de serviço do EC2 Spot. Sem ela, o Karpenter não cria nó spot numa conta nova |
 | `providers.tf` | As tags obrigatórias em `default_tags`, e o provider `github` com o token lido do SSM |
 
 ### `infra`

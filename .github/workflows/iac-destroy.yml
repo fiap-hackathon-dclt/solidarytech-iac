@@ -36,7 +36,7 @@ jobs:
     concurrency:
       group: iac-datadog
       cancel-in-progress: false
-    uses: fiap-hackathon-dclt/reusable-workflows/.github/workflows/terraform-destroy.yml@v2.1.0
+    uses: fiap-hackathon-dclt/reusable-workflows/.github/workflows/terraform-destroy.yml@v4.0.0
     with:
       stage: datadog
       state-bucket-prefix: solidarytech-iac-tfstate
@@ -74,7 +74,7 @@ jobs:
   addons:
     needs: [cluster, datadog]
     if: ${{ !cancelled() && needs.cluster.outputs.existe == 'true' }}
-    uses: fiap-hackathon-dclt/reusable-workflows/.github/workflows/terraform-destroy.yml@v2.1.0
+    uses: fiap-hackathon-dclt/reusable-workflows/.github/workflows/terraform-destroy.yml@v4.0.0
     with:
       stage: addons
       state-bucket-prefix: solidarytech-iac-tfstate
@@ -90,7 +90,7 @@ jobs:
   infra:
     needs: [guard, cluster, addons]
     if: ${{ !cancelled() && needs.cluster.result == 'success' && contains(fromJSON('["success", "skipped"]'), needs.addons.result) }}
-    uses: fiap-hackathon-dclt/reusable-workflows/.github/workflows/terraform-destroy.yml@v2.1.0
+    uses: fiap-hackathon-dclt/reusable-workflows/.github/workflows/terraform-destroy.yml@v4.0.0
     with:
       stage: infra
       state-bucket-prefix: solidarytech-iac-tfstate

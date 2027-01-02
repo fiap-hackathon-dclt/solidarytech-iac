@@ -1,14 +1,28 @@
+locals {
+  tags = {
+    Project     = "SolidaryTech"
+    Environment = "Production"
+    CostCenter  = "NGO-Core"
+    ManagedBy   = "terraform"
+    Stack       = "foundation"
+  }
+}
+
 provider "aws" {
   region = var.region
 
   default_tags {
-    tags = {
-      Project     = "SolidaryTech"
-      Environment = "Production"
-      CostCenter  = "NGO-Core"
-      ManagedBy   = "terraform"
-      Stack       = "foundation"
-    }
+    tags = local.tags
+  }
+}
+
+# A região do DR: só o que declara este provider nasce em Ohio.
+provider "aws" {
+  alias  = "ohio"
+  region = var.dr_region
+
+  default_tags {
+    tags = local.tags
   }
 }
 

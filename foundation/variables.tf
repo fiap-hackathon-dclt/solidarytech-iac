@@ -4,6 +4,12 @@ variable "region" {
   default     = "us-east-1"
 }
 
+variable "dr_region" {
+  description = "Região do DR: recebe o que precisa estar pronto antes de uma queda da Virgínia."
+  type        = string
+  default     = "us-east-2"
+}
+
 variable "project" {
   description = "Prefixo dos recursos: namespace do ECR, nome da role e do bucket do Thanos."
   type        = string

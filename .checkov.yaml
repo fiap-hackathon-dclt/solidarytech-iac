@@ -19,7 +19,7 @@ skip-check:
   - CKV_AWS_157
   # D3: o ambiente sobe e desce; proteção contra exclusão travaria o destroy.
   - CKV_AWS_293
-  # D5: PITR do DynamoDB fica para a frente de DR.
+  # PITR desligado só na tabela da IA, cuja perda não afeta doação. A exceção vale para todas: tabela nova sem PITR também passa.
   - CKV_AWS_28
   # I5: sem rotação; a DATABASE_URL lida pelo pod ficaria velha a cada troca.
   - CKV2_AWS_57

@@ -19,7 +19,7 @@ data "aws_iam_policy_document" "analytics" {
   statement {
     sid       = "SomaTotais"
     actions   = ["dynamodb:PutItem", "dynamodb:UpdateItem", "dynamodb:Query"]
-    resources = [module.dynamodb_analytics.table_arn]
+    resources = [data.aws_dynamodb_table.analytics.arn]
   }
 }
 
@@ -27,14 +27,14 @@ data "aws_iam_policy_document" "volunteer" {
   statement {
     sid       = "CadastraVoluntarios"
     actions   = ["dynamodb:PutItem"]
-    resources = [module.dynamodb_volunteers.table_arn]
+    resources = [data.aws_dynamodb_table.volunteers.arn]
   }
 
   # Só o índice: a role deixa de poder ler a tabela inteira.
   statement {
     sid       = "ListaVoluntariosDaONG"
     actions   = ["dynamodb:Query"]
-    resources = ["${module.dynamodb_volunteers.table_arn}/index/ngo_id-index"]
+    resources = ["${data.aws_dynamodb_table.volunteers.arn}/index/ngo_id-index"]
   }
 }
 

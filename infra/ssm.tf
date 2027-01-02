@@ -9,8 +9,8 @@ locals {
     "app-namespace"                   = { value = var.app_namespace, description = "Namespace dos microsserviços, preso à trust das roles IRSA." }
     "donations-queue-url"             = { value = module.sqs_donations.queue_url, description = "Fila de doações: produzida pelo donation-service, consumida pelo analytics-service." }
     "donations-dlq-url"               = { value = module.sqs_donations.dlq_url, description = "DLQ da fila de doações." }
-    "volunteers-table"                = { value = module.dynamodb_volunteers.table_name, description = "Tabela do volunteer-service." }
-    "analytics-table"                 = { value = module.dynamodb_analytics.table_name, description = "Tabela do analytics-service." }
+    "volunteers-table"                = { value = data.aws_dynamodb_table.volunteers.name, description = "Tabela do volunteer-service." }
+    "analytics-table"                 = { value = data.aws_dynamodb_table.analytics.name, description = "Tabela do analytics-service." }
     "aiops-topic-arn"                 = { value = aws_sns_topic.aiops_alerts.arn, description = "Tópico em que o Grafana e o Datadog publicam os alertas graves (ADR 0100)." }
     "aiops-queue-url"                 = { value = module.sqs_aiops.queue_url, description = "Fila que o KEDA vigia para ligar o aiops-service." }
     "rds-ngo-secret-name"             = { value = module.rds_secret["ngo"].secret_name, description = "Segredo com a DATABASE_URL do ngo-service." }

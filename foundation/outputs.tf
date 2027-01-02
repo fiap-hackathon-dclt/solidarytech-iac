@@ -27,3 +27,8 @@ output "thanos_bucket_name" {
   description = "Bucket do histórico do Thanos: vai na configuração de object storage do gitops (ADR 0056)."
   value       = module.s3_thanos.bucket_id
 }
+
+output "allowlist_ohio_prefix_list_id" {
+  description = "Prefix list da allowlist de Ohio: o ID vai no arquivo de Ohio do gitops (ADR 0128)."
+  value       = aws_ec2_managed_prefix_list.allowlist_ohio.id
+}

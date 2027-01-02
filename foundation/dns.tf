@@ -2,6 +2,9 @@
 resource "aws_route53_zone" "project" {
   name    = var.domain
   comment = "SolidaryTech: delegada a partir do vitaolabs.com.br na Cloudflare"
+
+  # Permite mudar registros com a Virgínia fora. Precisa estar ligada antes da queda (ADR 0127).
+  enable_accelerated_recovery = true
 }
 
 # O "não existe" do DNS dura 1 min, como o registro da API. No padrão, de 15 min, a sonda falhava com tudo no ar (desafio 0046).

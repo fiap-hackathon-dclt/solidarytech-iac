@@ -9,10 +9,10 @@ Os módulos vêm do [`terraform-aws-modules`](https://github.com/fiap-hackathon-
 | Bloco | Recursos |
 |---|---|
 | **Bootstrap** (script) | Estado remoto em S3 com KMS, roles da esteira de IaC por OIDC, variables do GitHub para a esteira, deploy key do CD no repositório GitOps |
-| **Fundação** | Repositórios ECR, role de CI dos microsserviços, variables do GitHub pelo provider `github`. Vida longa: não é destruída com o resto do ambiente |
+| **Fundação** | Repositórios ECR, role de CI dos microsserviços, as tabelas DynamoDB globais, com cópia em Ohio, variables do GitHub pelo provider `github`. Vida longa: não é destruída com o resto do ambiente |
 | **Rede** | VPC, subnets, NAT e security groups |
 | **Cluster** | Amazon EKS e os pré-requisitos dos seus controladores |
-| **Dados** | PostgreSQL gerenciado para o `ngo-service` e o `donation-service`, tabela DynamoDB do `volunteer-service` |
+| **Dados** | PostgreSQL gerenciado para o `ngo-service` e o `donation-service`. As tabelas DynamoDB do `volunteer-service` e do `analytics-service` ficam na fundação |
 | **Mensageria** | Fila SQS dos eventos de doação |
 | **FinOps** | Tags obrigatórias, budgets e alertas de custo, ativação das tags de alocação de custo |
 | **Disaster Recovery** | A estratégia escolhida para manter o processamento de doações diante da perda da região principal |
@@ -24,7 +24,7 @@ Cada stage é um diretório com state próprio, separado pelo ciclo de vida dos 
 
 | Stage | State | Ciclo de vida |
 |---|---|---|
-| [`foundation/`](foundation/) | `solidarytech/foundation.tfstate` | Vida longa: **nunca é destruída**. As imagens no ECR e a role de CI sobrevivem ao ciclo de sobe e derruba do ambiente |
+| [`foundation/`](foundation/) | `solidarytech/foundation.tfstate` | Vida longa: **nunca é destruída**. As imagens no ECR, a role de CI, os voluntários e os totais de doação sobrevivem ao ciclo de sobe e derruba do ambiente |
 | [`infra/`](infra/) | `solidarytech/infra.tfstate` | **Sobe e desce**: destruída quando o ambiente não está em uso. Os dados dos bancos não sobrevivem ao destroy |
 | [`addons/`](addons/) | `solidarytech/addons.tfstate` | **Sobe e desce junto com a `infra`**: aplicada logo depois dela, e destruída antes |
 | [`datadog/`](datadog/) | `solidarytech/datadog.tfstate` | **Sobe e desce com o ambiente**: aplicada ao lado da `addons` e destruída primeiro. Uma mudança só nela é aplicada pelo `IaC — Observability`, sem rodar o resto |
@@ -40,6 +40,7 @@ Cada stage é um diretório com state próprio, separado pelo ciclo de vida dos 
 | `dns.tf` | A zona `solidarytech.vitaolabs.com.br` no Route 53, delegada pela Cloudflare, e um certificado do ACM por host (`api`, `grafana`, `argocd`), validado por DNS ([ADRs 0051](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0051-exposicao-com-dominio-e-allowlist.md) e [0052](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0052-dns-do-dominio-na-cloudflare.md)). E o registro SOA da zona, para o "não existe" do DNS durar 1 min, e não 15. Apagar o bloco dele não desfaz a mudança: para voltar, mude o `ttl` ([ADR 0086](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0086-carencia-na-sonda-e-nao-existe-mais-curto-no-dns.md)). Com a Virgínia fora, a recuperação acelerada devolve a edição dos registros em até 60 min, a meta da AWS. Apagar a linha dela também não desliga: para isso, ponha `false` ([ADR 0127](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0127-uma-pessoa-ativa-ohio-pelo-botao.md)) |
 | `allowlist.tf` | A prefix list `solidarytech-allowlist`, com até 20 entradas, que o Terraform cria sem gerir as entradas ([ADR 0053](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0053-allowlist-em-prefix-list-liberada-por-script.md)) |
 | `thanos.tf` | O bucket `solidarytech-thanos-<conta>` do histórico de métricas, que sobrevive ao destroy. Sem versionamento nem cópia em Ohio: as métricas ficaram fora do DR ([ADR 0123](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0123-replica-do-banco-em-ohio-com-rpo-de-1-min-e-rto-de-1-h.md)). Os envios em partes abandonados por um destroy no meio somem em 7 dias ([ADR 0056](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0056-thanos-sem-disco-antes-do-slo.md)) |
+| `dynamodb.tf` | As tabelas `SolidaryTechVolunteers` (índice `ngo_id-index`) e `SolidaryTechAnalytics` (TTL em `expira_em`), globais: a AWS copia cada gravação entre a Virgínia e Ohio. Com proteção contra exclusão nas duas regiões e recuperação dos últimos 35 dias na Virgínia, numa tabela nova ([ADR 0125](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0125-tabelas-do-dynamodb-globais.md)) |
 | `aiops.tf` | A tabela `SolidaryTechAIOps`, a memória do auxiliar de diagnóstico: o que já foi analisado, o gasto e cada passo da investigação. Cada linha leva o próprio prazo, em `expira_em` ([ADR 0102](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0102-a-ia-grava-cada-passo-e-o-portal-vem-depois.md)) |
 | `custo.tf` e `custo/aviso.py` | A Lambda que diz no canal `#custo`, às 8h, quanto crédito da AWS resta, o gasto por dia e se há cluster no ar. Abaixo de US$ 20 (`credito_baixo_usd`), chama o canal inteiro. Só lê e avisa: não desliga nada ([ADR 0119](https://github.com/fiap-hackathon-dclt/.github/blob/main/docs/decisoes/0119-aviso-diario-do-credito-da-aws-no-slack.md)) |
 | `tags-de-custo.tf` | Ativa `Project`, `Environment` e `CostCenter` no faturamento. Sem isso, o relatório de custo ignora as tags. Numa conta nova, a AWS leva até 24 h para conhecer as tags: se o apply falhar nelas, rode o `IaC — Foundation` de novo no dia seguinte |
